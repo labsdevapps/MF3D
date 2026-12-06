@@ -44,6 +44,57 @@ function hairColor({ r, g, b }) {
   if (Math.abs(r - g) < 15 && Math.abs(g - b) < 15 && L > 110) return 'gray';
   return L < 85 ? 'darkbrown' : 'brown';
 }
+const lumOf = c => (c.r + c.g + c.b) / 3;
+const satOf = c => { const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b); return mx ? (mx - mn) / mx : 0; };
+const med = a => { const q = a.slice().sort((x, y) => x - y); return q[Math.floor(q.length / 2)]; };
+const medColor = l => ({ r: med(l.map(c => c.r)), g: med(l.map(c => c.g)), b: med(l.map(c => c.b)) });
+function patch(ctx, x, y, rad, w, h) {
+  const cx = Math.round(x), cy = Math.round(y);
+  if (cx - rad < 0 || cy - rad < 0 || cx + rad >= w || cy + rad >= h) return null;
+  const d = ctx.getImageData(cx - rad, cy - rad, rad * 2 + 1, rad * 2 + 1).data;
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+  return { r: r / n, g: g / n, b: b / n };
+}
+// iris: gözbebeği ile kenar arasındaki alt yarım halka (göz kapağı ve kirpik gölgesinden uzak)
+function irisSamples(ctx, c, edges, w, h) {
+  const R = edges.reduce((a, e) => a + dist(c, e), 0) / edges.length, out = [];
+  for (let a = 25; a <= 155; a += 15) {
+    const t = a * Math.PI / 180;
+    const p = patch(ctx, c.x + Math.cos(t) * R * 0.62, c.y + Math.sin(t) * R * 0.62, Math.max(1, Math.round(R * 0.12)), w, h);
+    if (p && lumOf(p) > 35 && lumOf(p) < 190) out.push(p);
+  }
+  return out;
+}
+function eyeFrom(ctx, P, w, h) {
+  const l = irisSamples(ctx, P(468), [469, 470, 471, 472].map(P), w, h)
+    .concat(irisSamples(ctx, P(473), [474, 475, 476, 477].map(P), w, h));
+  if (l.length < 4) return 'brown';
+  const c = medColor(l), L = lumOf(c), S = satOf(c);
+  if (c.b > c.r * 1.05 && S > 0.12) return 'blue';
+  if (c.g > c.r * 1.05 && c.g >= c.b && S > 0.12) return 'green';
+  if (S < 0.15 && L > 90) return 'gray';
+  return 'brown';
+}
+function hairFrom(ctx, P, fw, fh, w, h) {
+  const sk = [P(50), P(280)].map(q => patch(ctx, q.x, q.y, 4, w, h)).filter(Boolean);
+  const skin = sk.length ? medColor(sk) : null;
+  const all = [], far = [];
+  for (const fy of [0.12, 0.22, 0.32]) for (const fx of [-0.3, -0.15, 0, 0.15, 0.3]) {
+    const q = patch(ctx, P(10).x + fx * fw, P(10).y - fy * fh, 4, w, h);
+    if (!q) continue;
+    all.push(q);
+    if (!skin || Math.hypot(q.r - skin.r, q.g - skin.g, q.b - skin.b) > 45) far.push(q);
+  }
+  const l = far.length >= 3 ? far : all;
+  if (!l.length) return 'brown';
+  const c = medColor(l), L = lumOf(c), S = satOf(c);
+  if (L < 55) return 'black';
+  if (S < 0.15 && L > 110) return 'gray';
+  if (c.r > c.g * 1.35 && c.r > c.b * 1.6 && L > 70) return 'red';
+  if (L > 140) return 'blond';
+  return L < 90 ? 'darkbrown' : 'brown';
+}
 export async function analyzePhoto(file) {
   const img = await loadImage(file);
   const w = img.naturalWidth, h = img.naturalHeight;
@@ -75,9 +126,7 @@ export async function analyzePhoto(file) {
     headw: dev(fw / fh, 0.80),
   };
   // Goz rengi: sol iris merkezi (468); sac: alnin hemen ustu
-  const ir = P(468);
-  const eye = eyeColor(avgAt(ctx, ir.x, ir.y));
-  const hy = clamp(P(10).y - fh * 0.35, 3, h - 3);
-  const hair_color = hairColor(avgAt(ctx, P(10).x, hy));
+  const eye = eyeFrom(ctx, P, w, h);
+  const hair_color = hairFrom(ctx, P, fw, fh, w, h);
   return { face, eye, hair_color };
 }
