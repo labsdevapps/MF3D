@@ -175,11 +175,11 @@ function armChain(P, k, rig, dirU, dirF, qRoot) {
 
 // El: önkolla birlikte, avuç içi hedef normale (N) ve parmaklar hedef yöne (H) bakacak şekilde döner.
 // Avuç normali ve el yönü gerçek el kemikleri (wrist, metacarpal) ile ölçülür.
-function armHand(P, k, rig, dirU, dirF, H, N, qRoot) {
+function armHand(P, k, rig, dirU, dirF, H, N, qRoot, aim = 'metacarpal2') {
   armChain(P, k, rig, dirU, dirF, qRoot);
   const Wp = qRoot.clone().multiply(eulerQ(P['upperarm01_' + k])).multiply(eulerQ(P['lowerarm01_' + k]));
   const w = rig.head['wrist_' + k];
-  const hR = rig.head['metacarpal2_' + k].clone().sub(w).normalize();
+  const hR = rig.head[aim + '_' + k].clone().sub(w).normalize();
   const nR = rig.head['metacarpal1_' + k].clone().sub(w).cross(rig.head['metacarpal4_' + k].clone().sub(w)).normalize();
   nR.sub(hR.clone().multiplyScalar(nR.dot(hR))).normalize();
   const Ht = H.clone().normalize();
@@ -282,9 +282,13 @@ function salute(t, m) {
   legsIn(P, 8);
   armChain(P, 'L', m.rig, new THREE.Vector3(0.15, -1, 0.05), new THREE.Vector3(0.1, -1, 0.1), IDQ);
   const sx = S.R, rig = m.rig;
-  const target = rig.head['head'].clone().add(new THREE.Vector3(sx * 0.6, 0.25, 0.1));   // kaş/şakak hizası, yüzün dışında
-  const { dirU, dirF } = reachDirs(rig, 'R', target, new THREE.Vector3(sx, -2, 0));  // dirsek dışa
-  armHand(P, 'R', rig, dirU, dirF, new THREE.Vector3(sx * 0.2, 0.95, 0.2), new THREE.Vector3(0, 0, -1), IDQ);  // parmaklar yukarı-dışa, avuç öne
+  const Hd = rig.head, u = Hd['head'].distanceTo(Hd['eye_R']) / 1.16;   // baş ölçüsü (yetişkin = 1)
+  // orta parmak ucu sağ kaşın dış ucuna değer; el kafanın DIŞINDA kalır
+  const tip = Hd['eye_R'].clone().add(new THREE.Vector3(sx * 0.5 * u, 0.4 * u, 0.1 * u));
+  const hl = Hd['wrist_R'].distanceTo(Hd['finger3-3_R']) + 0.2 * Hd['finger3-2_R'].distanceTo(Hd['finger3-3_R']);
+  const dirH = new THREE.Vector3(-sx * 0.8, 0.6, 0.1).normalize();   // parmaklar içe-yukarı, ön koldan devam eder
+  const { dirU, dirF } = reachDirs(rig, 'R', tip.clone().sub(dirH.clone().multiplyScalar(hl)), new THREE.Vector3(sx, -0.2, 0.3));  // dirsek omuz hizasında yana
+  armHand(P, 'R', rig, dirU, dirF, dirH, new THREE.Vector3(0, -1, 0.3), IDQ, 'finger3-3');  // avuç aşağı-öne
   // parmaklar birbirine yakın: işaret ve serçe ters yönde kapanır (yelpaze açısı azalır)
   const FC = [1, 0.33, -0.33, -1];
   ['finger2-1_R', 'finger3-1_R', 'finger4-1_R', 'finger5-1_R'].forEach((f, j) => { P[f] = [12 * FC[j], 0, 0]; });
