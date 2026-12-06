@@ -204,12 +204,11 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
       const faceEx = {}; for (const [k] of FACE) faceEx[k] = 0;
       const example = { age: 35, gender: 100, weight: 50, muscle: 50, height: 100, race: 'eu', body: 'standard', eye: 'brown', hair: 'short02', hair_color: 'darkbrown', brow_color: 'darkbrown', face: faceEx, suit: firstCloth('suit'), suit_color: 'original', shoes: firstCloth('shoes'), shoes_color: 'black', hat: 'none', hat_color: 'original', not: '' };
       return [
-        'Bir 3B insan karakter uygulaması için aşağıdaki isteğe göre karakter ayarlarını hazırla.',
-        '',
-        'İSTEĞİM: ' + wish,
+        'Sen bir 3B insan karakter uygulaması için ayar üreten bir asistansın. Aşağıdaki kurallara ve alan listesine göre, mesajın EN ALTINDAKİ isteğe uygun karakter ayarlarını hazırla.',
         '',
         'KURALLAR:',
-        '- Cevap olarak SADECE tek bir JSON nesnesi yaz. Başka açıklama, başlık veya yorum yazma.',
+        '- Cevap olarak SADECE tek bir JSON nesnesi yaz. Başka açıklama, başlık, selamlama veya yorum yazma.',
+        '- Markdown kullanma, ``` kod bloğu açma. Cevap doğrudan { karakteriyle başlasın ve } karakteriyle bitsin.',
         '- Aşağıdaki tüm alanları doldur. İstekte belirtilmeyen alanları makul, ortalama değerlerle doldur (rastgele değil).',
         '- Uygulamada olmayan bir şey istenirse (örneğin gözlük, sakal) en yakın seçeneği seç ve "not" alanına bir cümleyle neyin olmadığını yaz.',
         '- Yalnızca aşağıda verilen değerleri kullan.',
@@ -235,7 +234,10 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
         'not: kısa Türkçe not (yoksa boş metin)',
         '',
         'ÖRNEK ÇIKTI BİÇİMİ (yalnızca biçim içindir, değerleri isteğime göre değiştir):',
-        JSON.stringify(example)
+        JSON.stringify(example),
+        '',
+        'ŞİMDİ YUKARIDAKİ KURALLARA GÖRE, AŞAĞIDAKİ İSTEK İÇİN SADECE JSON NESNESİNİ YAZ:',
+        'İSTEĞİM: ' + wish
       ].join('\n');
     };
     const parseReply = t => {
