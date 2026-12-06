@@ -39,7 +39,7 @@ function mark(row, key) {
   document.querySelectorAll(row + ' button').forEach(b => b.classList.toggle('on', b.dataset.k === key));
 }
 // Giysi seçicileri: cinsiyet kaydırıcısına göre (erkek / kadın) + unisex giysiler
-const CLOTH_NAMES = { male_casualsuit01: 'Günlük takım 01', male_casualsuit02: 'Günlük takım 02', male_casualsuit06: 'Günlük takım 06', male_shoes01: 'Erkek ayakkabı 01' };
+const CLOTH_NAMES = { male_casualsuit01: 'Günlük takım 01', male_casualsuit02: 'Günlük takım 02', male_casualsuit03: 'Günlük takım 03', male_casualsuit04: 'Günlük takım 04', male_casualsuit06: 'Günlük takım 06', male_shoes01: 'Erkek ayakkabı 01' };
 let clothSide = null;
 function fillCloth(force = false) {
   const side = body.p.gender >= 0.5 ? 'male' : 'female';
