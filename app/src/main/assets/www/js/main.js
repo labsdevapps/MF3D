@@ -28,6 +28,7 @@ function refresh(fit = false) {
     $('#gender').value = Math.round(body.p.gender * 100);
     mark('#sexRow', body.p.gender < 0.5 ? 'kiz' : 'erkek');
     fillCloth();
+    syncSkin();
     const y = body.years();
     mark('#groupRow', y < 4 ? 'bebek' : y < 13 ? 'cocuk' : y < 20 ? 'ergen' : y < 60 ? 'yetiskin' : 'yasli');
   });
@@ -38,18 +39,33 @@ function syncInset() {
 function mark(row, key) {
   document.querySelectorAll(row + ' button').forEach(b => b.classList.toggle('on', b.dataset.k === key));
 }
+// Cilt dokusu: ırk (raceRow) + cinsiyet + yaşa göre otomatik; eksik kombinasyonda en yakın doku
+const SKIN_NAMES = { old_african_female: 'Yaşlı · Afrikalı kadın', old_african_male: 'Yaşlı · Afrikalı erkek', old_asian_female: 'Yaşlı · Asyalı kadın', old_asian_male: 'Yaşlı · Asyalı erkek', middleage_caucasian_female: 'Orta yaş · Avrupalı kadın', middleage_caucasian_male: 'Orta yaş · Avrupalı erkek', middleage_asian_male: 'Orta yaş · Asyalı erkek' };
+let skinMode = 'auto', skinKey;   // 'auto' | '' (düz ten) | doku anahtarı
+function autoSkin() {
+  const r = body.p.race, ra = r[0] >= 0.5 ? 'african' : r[1] >= 0.5 ? 'asian' : 'caucasian';
+  const g = body.p.gender >= 0.5 ? 'male' : 'female', age = body.years() >= 60 ? 'old' : 'middleage', other = age === 'old' ? 'middleage' : 'old';
+  for (const k of [age + '_' + ra + '_' + g, other + '_' + ra + '_' + g, age + '_caucasian_' + g, other + '_caucasian_' + g]) if (SKIN_NAMES[k]) return k;
+  return null;
+}
+async function syncSkin() {
+  const key = skinMode === 'auto' ? autoSkin() : (skinMode || null);
+  if (key === skinKey) return; skinKey = key;
+  await view.setSkin(key); refresh();
+}
 // Giysi seçicileri: cinsiyet kaydırıcısına göre (erkek / kadın) + unisex giysiler
 const CLOTH_NAMES = { female_elegantsuit01: 'Kadın şık takım 01', female_sportsuit01: 'Kadın spor takım 01', fedora_cocked: 'Fötr şapka (eğik)', fedora01: 'Fötr şapka 01', male_casualsuit01: 'Günlük takım 01', male_casualsuit02: 'Günlük takım 02', male_casualsuit03: 'Günlük takım 03', male_casualsuit04: 'Günlük takım 04', male_casualsuit05: 'Günlük takım 05', male_worksuit01: 'İş takımı 01', male_elegantsuit01: 'Şık takım 01', shoes02: 'Ayakkabı 02', shoes03: 'Ayakkabı 03', shoes04: 'Ayakkabı 04', shoes05: 'Ayakkabı 05', shoes06: 'Ayakkabı 06', female_casualsuit01: 'Kadın takım 01', female_casualsuit02: 'Kadın takım 02', male_casualsuit06: 'Günlük takım 06', male_shoes01: 'Erkek ayakkabı 01' };
 let clothSide = null;
 function fillCloth(force = false) {
   const side = body.p.gender >= 0.5 ? 'male' : 'female';
   if (side === clothSide && !force) return;
+  const init = clothSide === null;
   clothSide = side;
   for (const [kind, id] of [['suit', 'suitSel'], ['shoes', 'shoeSel'], ['hat', 'hatSel']]) {
     const sel = $('#' + id), prev = sel.value;
     const list = view.d.clothes.variants.filter(v => v.kind === kind && (v.gender === 'unisex' || v.gender === side));
     sel.innerHTML = '<option value="">Yok</option>' + list.map(v => `<option value="${v.name}">${CLOTH_NAMES[v.name] || v.name}</option>`).join('');
-    const pick = list.some(v => v.name === prev) ? prev : (kind !== 'hat' && list[0] ? list[0].name : '');
+    const pick = list.some(v => v.name === prev) ? prev : (!init && prev === '') ? '' : (kind !== 'hat' && list[0] ? list[0].name : '');
     sel.value = pick; view.setCloth(kind, pick || null);
   }
 }
@@ -118,6 +134,8 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     $('#suitSel').onchange = e => view.setCloth('suit', e.target.value || null);
     $('#shoeSel').onchange = e => view.setCloth('shoes', e.target.value || null);
     $('#hatSel').onchange = e => view.setCloth('hat', e.target.value || null);
+    $('#skinSel').innerHTML = '<option value="auto">Otomatik</option><option value="none">Düz ten</option>' + Object.entries(SKIN_NAMES).map(([k, n]) => '<option value="' + k + '">' + n + '</option>').join('');
+    $('#skinSel').onchange = e => { skinMode = e.target.value === 'none' ? '' : e.target.value; skinKey = undefined; syncSkin(); };
     setEye('brown');
     // hareket listesi (kategorilere göre)
     const box = $('#animBox'), chosen = new Set();

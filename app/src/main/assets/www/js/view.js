@@ -5,7 +5,7 @@ import { Rig } from './rig.js';
 import { CLIPS, buildClip } from './anim.js';
 import { eyeTemplate, eyeColors } from './eye.js';
 
-const SKIN = new THREE.Color('#d9a891'), CLOTH = new THREE.Color('#4f6f9f');
+const SKIN = new THREE.Color('#d9a891'), CLOTH = new THREE.Color('#4f6f9f'), WHITE = new THREE.Color(1, 1, 1);
 export const JAW_MAX = 25;   // çene en çok kaç derece açılır (kaydırıcı 100)
 const EYE_FIT = 0.97;   // göz küresi yarıçapı = göz çukuruna en yakın köşe uzaklığı x bu oran
 
@@ -72,14 +72,17 @@ export class View {
       si[e * 4] = jawB; sw[e * 4] = w; si[e * 4 + 1] = headB; sw[e * 4 + 1] = 1 - w;
       for (let c = 0; c < 3; c++) CA[e * 3 + c] = lin(mo.cols[i * 3 + c]);
     }
-    this.mouthOpen = 0; this.sel = { brow: null, lash: null, hair: null }; this.selC = { suit: null, shoes: null, hat: null }; this.hairColor = new THREE.Color('#3b2a20'); this.browColor = new THREE.Color('#3b2a20'); this.lashColor = new THREE.Color('#1a1411');
+    this.skinBase = SKIN; this.skinTex = {}; this.mouthOpen = 0; this.sel = { brow: null, lash: null, hair: null }; this.selC = { suit: null, shoes: null, hat: null }; this.hairColor = new THREE.Color('#3b2a20'); this.browColor = new THREE.Color('#3b2a20'); this.lashColor = new THREE.Color('#1a1411');
     this.hn = new Float32Array(NV * 3);
     this.mn = new Float32Array(mo.n * 3);
     g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
     this.rig = new Rig(data.skel);
-    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 });
-    this.mesh = new THREE.SkinnedMesh(g, this.mat); this.mesh.name = 'MakeHuman3D';
+    this.matSkin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 });   // gövde: cilt dokusu
+    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 });        // diğer parçalar: düz renk
+    const uvA = new Float32Array(NV * 2); uvA.set(data.expUV.subarray(0, data.nExp * 2)); g.setAttribute('uv', new THREE.BufferAttribute(uvA, 2));
+    g.addGroup(0, data.tris.length, 0); g.addGroup(data.tris.length, ix.length - data.tris.length, 1);
+    this.mesh = new THREE.SkinnedMesh(g, [this.matSkin, this.mat]); this.mesh.name = 'MakeHuman3D';
     this.mesh.add(this.rig.root); this.mesh.bind(this.rig.skeleton, new THREE.Matrix4());
     this.mesh.frustumCulled = false; this.scene.add(this.mesh);
     this.tp = new Float32Array(data.nKept * 3);
@@ -165,7 +168,7 @@ export class View {
       const l = Math.hypot(nn[k3], nn[k3 + 1], nn[k3 + 2]) || 1;
       N[e3] = nn[k3] / l; N[e3 + 1] = nn[k3 + 1] / l; N[e3 + 2] = nn[k3 + 2] / l;
       const w = k < nBody ? cw[k] : 0;
-      C[e3] = SKIN.r + (CLOTH.r - SKIN.r) * w; C[e3 + 1] = SKIN.g + (CLOTH.g - SKIN.g) * w; C[e3 + 2] = SKIN.b + (CLOTH.b - SKIN.b) * w;
+      C[e3] = this.skinBase.r + (CLOTH.r - this.skinBase.r) * w; C[e3 + 1] = this.skinBase.g + (CLOTH.g - this.skinBase.g) * w; C[e3 + 2] = this.skinBase.b + (CLOTH.b - this.skinBase.b) * w;
     }
     this.nnPrev = nn; this.fitEyes(tp); this.fitMouth(tp); this.fitHair(tp); this.fitCloth(tp);
     this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = this.geo.attributes.color.needsUpdate = true;
@@ -216,6 +219,18 @@ export class View {
     }
   }
   // Kaş / kirpik: seçili varyant slota yazılır (konum, renk, deri ağırlığı, üçgenler)
+  // Cilt dokusu: null = düz ten rengi; anahtar = skins/<anahtar>.jpg (ilk seçimde yüklenir)
+  async setSkin(key) {
+    if (!key) { this.matSkin.map = null; this.skinBase = SKIN; }
+    else {
+      if (!this.skinTex[key]) {
+        const t = await new THREE.TextureLoader().loadAsync('skins/' + key + '.jpg');
+        t.colorSpace = THREE.SRGBColorSpace; this.skinTex[key] = t;
+      }
+      this.matSkin.map = this.skinTex[key]; this.skinBase = WHITE;
+    }
+    this.matSkin.needsUpdate = true; this.draw();
+  }
   setHair(kind, name) {
     this.sel[kind] = name ? this.d.hair.variants.find(x => x.name === name) : null;
     const g = this.geo, H = this.d.hair, d = this.d, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array;
