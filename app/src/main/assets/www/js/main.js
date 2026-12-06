@@ -254,7 +254,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     const num = (v, lo, hi) => { const n = typeof v === 'string' ? parseFloat(v) : v; return typeof n === 'number' && isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
     const pick = (v, list) => { const s = typeof v === 'string' ? v.trim().toLowerCase() : ''; return list.includes(s) ? s : null; };
     const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
-    const applyChar = async o => {
+    const applyChar = async (o, options = {}) => {
       let n;
       if ((n = num(o.gender, 0, 100)) !== null) body.p.gender = n / 100;
       if ((n = num(o.age, 1, 90)) !== null) body.p.age = ageFromYears(n);
@@ -299,7 +299,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
         if (cc) { view.setClothColor(kind, CLOTH_C[cc] || null); mark('#' + rowId, CLOTH_C[cc]); }
       }
       refresh();
-      toast(typeof o.not === 'string' && o.not.trim() ? o.not.trim().slice(0, 240) : 'Karakter hazır');
+      if (!options.silent) toast(typeof o.not === 'string' && o.not.trim() ? o.not.trim().slice(0, 240) : 'Karakter hazır');
     };
 
     // Estetik rastgele karakterler: tamamen rastgele sayılar yerine dengeli tasarım profilleri.
@@ -332,10 +332,9 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
           suit_color: style.suit_color,
           shoes: shoes.length ? randomPick(shoes).name : 'none',
           shoes_color: style.shoes_color,
-          hat: 'none', hat_color: 'original', not: style.name
+          hat: 'none', hat_color: 'original'
         };
-        await applyChar(o);
-        toast(style.name + ' karakteri oluşturuldu');
+        await applyChar(o, { silent: true });
       } catch (e) { toast('Karakter oluşturulamadı: ' + (e.message || e)); }
       finally { btn.disabled = false; }
     };
