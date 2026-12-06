@@ -479,7 +479,7 @@ $('#applyChar').onclick = async () => {
       btn.disabled = true; window.__wish = w;
       try { await $('#randomChar').onclick(); }
       finally { window.__wish = null; btn.disabled = false; }
-      toast((w.summary.length ? 'Anlaşılan: ' + w.summary.join(', ') + '. Yazmadıkların rastgele seçildi.' : 'Yazıdan bir özellik anlaşılamadı, rastgele oluşturuldu.') + (w.notes ? ' ' + w.notes : ''));
+      toast((w.summary.length ? 'Anlaşılan: ' + w.summary.join(', ') + '. Yazmadıkların rastgele seçildi.' : 'Yazıdan bir özellik anlaşılamadı, rastgele oluşturuldu.') + (w.notes ? ' ' + w.notes : '') + (w.ov.missing && w.ov.missing.length ? ' ' + w.ov.missing.join(', ') + ' uygulamada yok.' : ''));
     };
     mark('#raceRow', 'eu');
     window.mh = { view, body };

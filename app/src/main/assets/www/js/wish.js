@@ -63,6 +63,24 @@ export function parseWish(text) {
     return null;
   };
 
+  // olumsuzluk: "kaslı değil", "mavi gözlü olmasın" -> önceki iki kelime ters/yok sayılır
+  const NEG = new Set(); let negWgt, negMus;
+  T.forEach((t, i) => {
+    if (!/^(degil|degildi|olmasin|olmayan|olmayacak|istemiyorum|istemem)$/.test(t)) return;
+    let k = i - 1, c = 0;
+    while (k >= 0 && c < 2) {
+      if (!/^(da|de|ki|bir|hic|asla|pek|cok|fazla)$/.test(T[k])) { NEG.add(k); c++; }
+      k--;
+    }
+  });
+  T.forEach((t, i) => {
+    if (!NEG.has(i)) return;
+    if (/^(kasli|atletik|sporcu|adaleli)/.test(t)) negMus = 25;
+    else if (/^(kilolu|sisman|obez|tombul|toplu|dolgun|tosun)/.test(t)) negWgt = 42;
+    else if (/^(zayif|ince|ciliz|siska|narin)/.test(t)) negWgt = 62;
+  });
+  NEG.forEach(i => { used.add(i); claimed.add(i); });
+
   // 1) yüz özellikleri
   for (const F of FEATURES) {
     T.forEach((t, j) => {
@@ -122,7 +140,7 @@ export function parseWish(text) {
   }
 
   // 4) kilo, kas, boy
-  let wgt, mus, hgt;
+  let wgt = negWgt, mus = negMus, hgt;
   T.forEach((t, i) => {
     if (used.has(i) || wgt !== undefined) return;
     const n = T[i + 1] || '', m = mod(T, i);
@@ -194,6 +212,7 @@ export function parseWish(text) {
   // 7) saç modeli
   const styles = new Set();
   T.forEach((t, i) => {
+    if (NEG.has(i)) return;
     if (t.startsWith('sacsiz') || t === 'kel' || t.startsWith('kellik')) styles.add('none');
     if (t.startsWith('afro')) styles.add('afro');
     if (t === 'bob') styles.add('bob');
@@ -236,7 +255,7 @@ export function parseWish(text) {
   if (gender !== null) summary.push(gender === 0 ? 'kadın' : 'erkek');
   if (ageSay) summary.push(age + ' yaş');
   if (wgt !== undefined) summary.push(wgt >= 60 ? 'kilolu' : wgt <= 35 ? 'zayıf' : 'normal kilolu');
-  if (mus !== undefined) summary.push('kaslı');
+  if (mus !== undefined) summary.push(mus < 40 ? 'kaslı değil' : 'kaslı');
   if (hgt !== undefined) summary.push(hgt > 100 ? 'uzun boylu' : hgt < 100 ? 'kısa boylu' : 'orta boylu');
   if (race !== undefined) summary.push(RACE_TR[race]);
   if (ov.eye) summary.push(EYE_TR[ov.eye] + ' gözlü');
@@ -266,7 +285,7 @@ export function applyWish(o, ov, data) {
     const RE = { elegant: /elegant/, casual: /casual|t-shirt/, work: /work/, sport: /sport/, dress: /dress|flapper/, kimono: /kimono/, tunic: /tunic/ };
     for (const k of [pref.suit, 'elegant', 'casual']) { const n = pickBy('suit', RE[k]); if (n) { o.suit = n; break; } }
   }
-  if (pref && pref.hat) { const n = pickBy('hat'); if (n) o.hat = n; }
+  if (pref && pref.hat) { const n = pickBy('hat'); if (n) o.hat = n; else ov.missing = (ov.missing || []).concat('şapka'); }
   if (hairStyle) {
     const names = data.hair.variants.filter(v => v.kind === 'hair').map(v => v.name);
     const MAP = { none: ['none'], long: ['long01'], short: ['short01', 'short03', 'short04'], bob: ['bob01', 'bob02'], afro: ['afro01'], braid: ['braid01'], ponytail: ['ponytail01'] };
