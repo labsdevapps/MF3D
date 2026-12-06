@@ -581,12 +581,138 @@ function fear(t, m) {
   return { P, y: -hipDrop(28 * s, -18 * s, m) };
 }
 
+// ---- Kategori 6: dans ----
+// Dans hareketleri yerinde yapılır. Kalça dönüşü/yatışı kök kemikle (rootRot), omuzlar ters yönde karşılanır.
+// bacak: f = uyluk öne (derece), kn = diz bükümü, ab = yana açma; kalça düşüşünü döndürür
+function dleg(P, k, f, kn, m, ab = 0) {
+  swing(P, 'upperleg01_' + k, f); bend(P, 'lowerleg01_' + k, kn); bend(P, 'foot_' + k, 0.8 * (f - kn));
+  if (ab) add(P, 'upperleg01_' + k, 0, 0, S[k] * ab);
+  return hipDrop(f, f - kn, m);
+}
+// kalça yaw/roll dönüşünü omurgaya ters paylaştırır (omuzlar sabit kalsın)
+function hipTwist(P, yaw, roll, w = 0.7) {
+  add(P, 'spine05', 0, -yaw * w * 0.5, -roll * w * 0.5);
+  add(P, 'spine03', 0, -yaw * w * 0.5, -roll * w * 0.5);
+}
+
+// salsa (2 sn): kısa ileri-geri adımlar, kalça sekiz çizer, sol el belde, sağ el havada daire çizer
+function salsa(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, dr = [];
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) {
+    const ph = a * 2 + (k === 'L' ? 0 : Math.PI), s = Math.sin(ph);
+    dr.push(dleg(P, k, 18 * s, 20 + 16 * Math.max(0, Math.cos(ph)), m));
+  }
+  const hy = 9 * Math.sin(a * 2 + 1.2), hr = 6 * Math.sin(a * 2);
+  hipTwist(P, hy, hr);
+  add(P, 'head', 0, -hy * 0.2, 0);
+  const qY = eulerQ([0, hy * 0.3, 0]);
+  armChain(P, 'L', rig, V3(0.3, -0.9, 0.1), V3(-0.5, 0.1 + 0.1 * Math.sin(a * 2), 1), qY);
+  armChain(P, 'R', rig, V3(-0.5, 0.5, 0.1), V3(0.4 * Math.sin(a * 2), 0.8, 0.4 * Math.cos(a * 2)), qY);
+  return { P, y: -Math.min(...dr), rootRot: [0, hy, hr] };
+}
+
+// vals (3,6 sn): iki ölçü, 3 vuruş; öncü adım-yan-kapa, iniş-çıkış, 360° dönüş, kollar kapalı tutuşta
+function waltz(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, dr = [], bar = Math.floor(u * 2) % 2, mu = (u * 2) % 1;
+  const lead = bar === 0 ? 'L' : 'R', trail = bar === 0 ? 'R' : 'L';
+  const yaw = 360 * u, qL = lean(P, -3), qY = eulerQ([0, yaw, 0]).multiply(qL);
+  legsIn(P, 8);
+  const rise = bump(mu, 0.75, 0.25);
+  dr.push(dleg(P, lead, 24 * bump(mu, 0.17, 0.2), 12 + 8 * bump(mu, 0.17, 0.2), m));
+  dr.push(dleg(P, trail, -4 * bump(mu, 0.5, 0.2), 12, m, 14 * bump(mu, 0.5, 0.2)));
+  for (const k of ['L', 'R']) bend(P, 'foot_' + k, 12 * rise);
+  add(P, 'head', 0, -8, 0);
+  add(P, 'spine05', 0, 0, 3 * Math.sin(TAU * u * 2));
+  armChain(P, 'L', rig, V3(0.9, 0.1, 0.2), V3(0.1, 0.75, 0.5), qY);
+  armChain(P, 'R', rig, V3(-S.R * 0.7, -0.2, 0.5), V3(S.R * 0.7, 0.15, 0.7), qY);
+  return { P, y: -Math.min(...dr) + 0.035 * m.legLen * rise, rootRot: [0, yaw, 0] };
+}
+
+// hip-hop (1,6 sn): geniş duruş, 4 diz sekmesi, gövde öne, baş vuruşla sallanır, sağ yumruk pompalar, sol kol savrulur
+function hiphop(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, s2 = Math.sin(a * 2), dr = [];
+  const q = 0.5 - 0.5 * Math.cos(a * 4);
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) dr.push(dleg(P, k, 22 * q, 36 * q, m, 14));
+  const qR = lean(P, 8 + 6 * q);
+  bend(P, 'neck01', -6 + 8 * q); bend(P, 'head', 4 * q);
+  const yaw = 8 * s2, roll = 3 * s2;
+  hipTwist(P, yaw, roll, 0.5);
+  for (const k of ['L', 'R']) add(P, 'clavicle_' + k, 0, 0, S[k] * 4 * q);
+  const qY = eulerQ([0, yaw * 0.5, 0]).multiply(qR);
+  armChain(P, 'R', rig, V3(-0.5, -0.4 + 0.5 * q, 0.5), V3(0.3, 0.5 + 0.5 * q, 0.8), qY);
+  grip(P, 'R', rig, 1);
+  armChain(P, 'L', rig, V3(0.6, -0.7, 0.1), V3(0.5, -0.5 + 0.8 * Math.sin(a * 2), 0.6), qY);
+  return { P, y: -Math.min(...dr), x: 0.02 * m.legLen * s2, rootRot: [0, yaw, roll] };
+}
+
+// tango (4 sn): dizler bükük, kesik ağır adımlar, sert baş dönüşleri, sonda gancho tekmesi, kapalı tutuş
+function tango(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, dr = [];
+  legsIn(P, 8);
+  const sL = Math.max(bump(u, 0.07, 0.1), bump(u, 0.57, 0.1)), sR = Math.max(bump(u, 0.32, 0.1), bump(u, 0.82, 0.1));
+  const gan = bump(u, 0.95, 0.06);
+  dr.push(dleg(P, 'L', 30 * sL, 14 + 20 * sL, m));
+  dr.push(dleg(P, 'R', 30 * sR - 35 * gan, 14 + 20 * sR + 40 * gan, m));
+  const qL = lean(P, 5);
+  const sn = 40 * (ease01((u - 0.18) / 0.04) - ease01((u - 0.43) / 0.04)) - 40 * (ease01((u - 0.68) / 0.04) - ease01((u - 0.93) / 0.04));
+  add(P, 'neck01', 0, sn * 0.4, 0); add(P, 'head', -6, sn * 0.6, 0);
+  const yaw = 4 * Math.sin(a * 2);
+  hipTwist(P, yaw, 0, 0.5);
+  const qY = eulerQ([0, yaw * 0.5, 0]).multiply(qL);
+  armChain(P, 'L', rig, V3(0.8, 0.05, 0.3), V3(0.1, 0.7, 0.6), qY);
+  armChain(P, 'R', rig, V3(-S.R * 0.7, -0.2, 0.5), V3(S.R * 0.8, 0.1, 0.6), qY);
+  return { P, y: -Math.min(...dr), rootRot: [0, yaw, 0] };
+}
+
+// çarliston (1,2 sn): dönüşümlü ileri tekme ve geri tepme, kalça kıvrılır, kollar zıt yönde geniş sallanır, hafif sekme
+function charleston(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, dr = [];
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) {
+    const s = Math.sin(a + (k === 'L' ? 0 : Math.PI));
+    if (s > 0) dr.push(dleg(P, k, 42 * Math.pow(s, 1.3), 12 + 30 * (1 - s), m));
+    else dr.push(dleg(P, k, 14 * s, 24 - 30 * s, m));
+  }
+  const yaw = 12 * Math.sin(a * 2);
+  hipTwist(P, yaw, 0, 0.6);
+  lean(P, 4);
+  add(P, 'head', 0, -yaw * 0.3, 0);
+  const qY = eulerQ([0, yaw * 0.4, 0]);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], th = 65 * D * Math.sin(a + (k === 'R' ? 0 : Math.PI));
+    armChain(P, k, rig, V3(sx * 0.5, -0.8 * Math.cos(th), 0.8 * Math.sin(th)), V3(sx * 0.4, 0.3, 0.8 * Math.sin(th) + 0.3), qY);
+  }
+  return { P, y: -Math.min(...dr) + 0.01 * m.legLen * (0.5 - 0.5 * Math.cos(a * 2)), rootRot: [0, yaw, 0] };
+}
+
+// halay (3,2 sn): omuz omuza hat; sırayla diz kaldırıp vurma, yan sallanma, omuz titremesi, eller yanda tutuşta
+function halay(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, dr = [];
+  legsIn(P, 8);
+  const kL = bump(u, 0.12, 0.12), kR = bump(u, 0.62, 0.12), r = kL + kR;
+  dr.push(dleg(P, 'L', 45 * kL, 18 + 52 * kL, m));
+  dr.push(dleg(P, 'R', 45 * kR, 18 + 52 * kR, m));
+  const sw = Math.sin(a * 2);
+  add(P, 'spine05', 0, 0, 4 * sw); add(P, 'spine03', 0, 6 * Math.sin(a * 2 + 1), 0);
+  for (const k of ['L', 'R']) add(P, 'clavicle_' + k, 0, 0, S[k] * 3.5 * Math.sin(a * 10));
+  add(P, 'head', 3 * r, 0, 0);
+  lean(P, 3);
+  for (const k of ['L', 'R']) {
+    const sx = S[k];
+    armChain(P, k, rig, V3(sx * (0.55 + 0.05 * sw), -0.8 + 0.25 * r, 0.15 + 0.15 * sw), V3(sx * 0.75, -0.55 + 0.2 * r, 0.25 + 0.1 * sw), IDQ);
+  }
+  return { P, y: -Math.min(...dr) + 0.012 * m.legLen * r, x: 0.012 * m.legLen * sw };
+}
+
 export const CATEGORIES = [
   { id: 'temel', name: '1. Temel hareketler' },
   { id: 'durus', name: '2. Duruşlar' },
   { id: 'elkol', name: '3. El ve kol' },
   { id: 'govde', name: '4. Gövde ve nesne' },
   { id: 'ifade', name: '5. İfade' },
+  { id: 'dans', name: '6. Dans' },
 ];
 // dur: döngü süresi (sn)
 export const CLIPS = [
@@ -614,6 +740,12 @@ export const CLIPS = [
   { id: 'agla', name: 'Ağlama', cat: 'ifade', dur: 3.2, fn: cry },
   { id: 'sasirma', name: 'Şaşırma', cat: 'ifade', dur: 2.4, fn: surprise },
   { id: 'korkma', name: 'Korkma', cat: 'ifade', dur: 3, fn: fear },
+  { id: 'salsa', name: 'Salsa', cat: 'dans', dur: 2, fn: salsa },
+  { id: 'vals', name: 'Vals', cat: 'dans', dur: 3.6, fn: waltz },
+  { id: 'hiphop', name: 'Hip-hop', cat: 'dans', dur: 1.6, fn: hiphop },
+  { id: 'tango', name: 'Tango', cat: 'dans', dur: 4, fn: tango },
+  { id: 'charleston', name: 'Çarliston', cat: 'dans', dur: 1.2, fn: charleston },
+  { id: 'halay', name: 'Halay', cat: 'dans', dur: 3.2, fn: halay },
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
