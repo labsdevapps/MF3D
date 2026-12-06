@@ -319,7 +319,13 @@ print('ağız: diş', nT, 'dil', nG, 'boşluk', nC, 'üçgen', len(tris) // 3, '
 # Kartlar alfa dokulu; doku kullanmamak için her kart yüzü ızgaraya bölünür, alfa'nın dolu olduğu hücreler tutulur.
 # Her köşe gövde yüzeyine (en yakın üçgen) 3 referans + ağırlık + ofset olarak yazılır (mouth.bin ile aynı biçim).
 import numpy as np
-from scipy.spatial import cKDTree
+class cKDTree:
+    # scipy yerine numpy ile en yakın nokta araması (yavaş ama bağımlılıksız)
+    def __init__(self, X): self.X = np.asarray(X, dtype=float)
+    def query(self, p, k=1):
+        d = np.linalg.norm(self.X - np.asarray(p, dtype=float), axis=1)
+        idx = np.argsort(d)[:k]
+        return d[idx], idx
 HAIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hair')
 Vn = np.array(V[:nBody]); BT = []
 for f in body_faces + plate:
@@ -447,7 +453,7 @@ def build_cloth(name, folder):
     for face in of:
         uu = [UV[c[1]] for c in face]; cen = sum(uu) / len(uu)
         smp = [cen] + [(u + cen) / 2 for u in uu]
-        if sum(1 for q in smp if at(*q)[3] >= 128) < 2: continue
+        # giysi: alfa ile yuz eleme yok (delik olusumunu onler)
         ids = [c[0] for c in face]
         for i in ids: keep.setdefault(i, len(keep))
         for i in range(1, len(ids) - 1):
