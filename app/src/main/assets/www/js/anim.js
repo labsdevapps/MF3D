@@ -616,7 +616,7 @@ function salsa(t, m) {
 function waltz(t, m) {
   const P = {}, u = t % 1, rig = m.rig, dr = [], bar = Math.floor(u * 2) % 2, mu = (u * 2) % 1;
   const lead = bar === 0 ? 'L' : 'R', trail = bar === 0 ? 'R' : 'L';
-  const yaw = 360 * u, qL = lean(P, -3), qY = eulerQ([0, yaw, 0]).multiply(qL);
+  const yaw = 360 * u, qY = lean(P, -3);   // kollar gövdeye göre verilir; dönüşü kök kemik taşır
   legsIn(P, 8);
   const rise = bump(mu, 0.75, 0.25);
   dr.push(dleg(P, lead, 24 * bump(mu, 0.17, 0.2), 12 + 8 * bump(mu, 0.17, 0.2), m));
@@ -625,7 +625,7 @@ function waltz(t, m) {
   add(P, 'head', 0, -8, 0);
   add(P, 'spine05', 0, 0, 3 * Math.sin(TAU * u * 2));
   armChain(P, 'L', rig, V3(0.9, 0.1, 0.2), V3(0.1, 0.75, 0.5), qY);
-  armChain(P, 'R', rig, V3(-S.R * 0.7, -0.2, 0.5), V3(S.R * 0.7, 0.15, 0.7), qY);
+  armChain(P, 'R', rig, V3(S.R * 0.7, -0.2, 0.5), V3(-S.R * 0.7, 0.15, 0.7), qY);
   return { P, y: -Math.min(...dr) + 0.035 * m.legLen * rise, rootRot: [0, yaw, 0] };
 }
 
