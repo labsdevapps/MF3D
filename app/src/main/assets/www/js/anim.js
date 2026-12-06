@@ -20,6 +20,20 @@ const swing = (P, bone, fwdDeg) => { const q = P[bone] || (P[bone] = [0, 0, 0]);
 const bend = (P, bone, deg) => { const q = P[bone] || (P[bone] = [0, 0, 0]); q[0] += deg; };
 const add = (P, bone, x = 0, y = 0, z = 0) => { const q = P[bone] || (P[bone] = [0, 0, 0]); q[0] += x; q[1] += y; q[2] += z; };
 
+// Bacak pozu: f = uyluk öne açısı, ph = baldırın öne eğimi (negatif = ayak diz arkasında).
+// Diz ve ayak, ayağı yere paralel tutacak şekilde ayarlanır.
+const legPose = (P, k, f, ph) => {
+  swing(P, 'upperleg01_' + k, f);
+  bend(P, 'lowerleg01_' + k, f - ph);
+  bend(P, 'foot_' + k, ph);
+};
+
+// Kalça yere göre ne kadar alçalıyor (rig ölçüsü cinsinden). Zıplama ile aynı geometri.
+const hipDrop = (f, ph, m) => {
+  const T = m.thigh, L = m.legLen, a = f * D, c = (f - ph) * D;
+  return L - (T * Math.cos(a) + (L - T) * Math.cos(c - a));
+};
+
 // ---- hareket tanımları ----
 function idle(t, m) {
   const P = {}, a = t * TAU, b = Math.sin(a);                 // 4 sn'lik nefes döngüsü
@@ -100,6 +114,49 @@ function crawl(t, m) {
   return { P, y: hipY - ry - rig.rootPos.y + 0.01 * m.legLen * Math.cos(2 * a), x: 0.01 * m.legLen * Math.sin(a), rootRot: [phi, 0, 0] };
 }
 
+// oturma: uyluklar yatay, ayaklar yerde, kollar dizlerde (4 sn, nefes alır)
+function sit(t, m) {
+  const P = {}, a = t * TAU, b = Math.sin(a);
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) {
+    legPose(P, k, 90, 0);
+    swing(P, 'upperarm01_' + k, 30);                                // kollar dizlerde
+    add(P, 'upperarm01_' + k, 0, 0, -S[k] * 12);
+    bend(P, 'lowerarm01_' + k, 50);
+  }
+  add(P, 'spine03', 1.0 * b); add(P, 'spine02', 0.6 * b);           // nefes
+  add(P, 'head', 0, 3 * Math.sin(a * 0.5), 0);
+  return { P, y: -hipDrop(90, 0, m) };
+}
+
+// çömelme: ayaktan çömüp kalkan döngü (2,6 sn). Topuklar yerde, kollar öne (denge).
+function squat(t, m) {
+  const P = {}, u = t % 1;
+  const s = 0.5 - 0.5 * Math.cos(TAU * u);                          // 0: ayakta, 1: en çömük
+  const f = 100 * s, ph = -25 * s;
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) {
+    legPose(P, k, f, ph);
+    swing(P, 'upperarm01_' + k, 85 * s);                            // kollar öne
+    add(P, 'upperarm01_' + k, 0, 0, -S[k] * (30 - 20 * s));
+    bend(P, 'lowerarm01_' + k, 10 * s);
+  }
+  bend(P, 'spine04', 18 * s); bend(P, 'spine02', 8 * s); bend(P, 'neck01', -8 * s);
+  return { P, y: -hipDrop(f, ph, m) };
+}
+
+// uzanma: sırt üstü, kollar yanda, bacaklar düz (4 sn, nefes alır).
+// Kök kemik -90° döner; vücudun en arka noktası (minZ) zemine oturtulur.
+function lie(t, m) {
+  const P = {}, a = t * TAU, b = Math.sin(a);
+  armsDown(P, 25); legsIn(P, 4);
+  add(P, 'spine03', 0.8 * b); add(P, 'spine02', 0.5 * b);           // nefes
+  add(P, 'head', 0, 2 * Math.sin(a * 0.5), 0);
+  const rig = m.rig;
+  const y = rig.ground - rig.rootPos.y - (rig.minZ - rig.rootPos.z) + 0.003 * m.legLen * b;
+  return { P, y, rootRot: [-90, 0, 0] };
+}
+
 export const CATEGORIES = [
   { id: 'temel', name: '1. Temel hareketler' },
   { id: 'durus', name: '2. Duruşlar' },
@@ -114,6 +171,9 @@ export const CLIPS = [
   { id: 'kosma', name: 'Koşma', cat: 'temel', dur: 0.62, fn: run },
   { id: 'zipla', name: 'Zıplama', cat: 'temel', dur: 1.2, fn: jump },
   { id: 'emekle', name: 'Emekleme', cat: 'temel', dur: 1.4, fn: crawl },
+  { id: 'oturma', name: 'Oturma', cat: 'durus', dur: 4, fn: sit },
+  { id: 'comelme', name: 'Çömelme', cat: 'durus', dur: 2.6, fn: squat },
+  { id: 'uzanma', name: 'Uzanma', cat: 'durus', dur: 4, fn: lie },
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
