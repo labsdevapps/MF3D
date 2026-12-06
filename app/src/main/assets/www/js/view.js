@@ -393,6 +393,30 @@ export class View {
     const push = Math.min(0.7, Math.max(0, need) + 0.06);
     for (let i = 0; i < s.nV; i++) { const o = (base + i) * 3; P[o] += hd[i * 4] * push; P[o + 1] += hd[i * 4 + 1] * push; P[o + 2] += hd[i * 4 + 2] * push; }
   }
+  // Giysi köşesi gövde yüzeyinin altında/çok yakınında kalırsa cilt giysiyi delip "yırtık" gibi görünür (yaklaştıkça artar,
+  // çünkü derinlik tamponu yakında daha hassastır). En yakın gövde köşesinin normali boyunca giysiyi dışarı iter.
+  clearBody(tp, P, base, nV, gap = 0.05, maxPush = 0.25) {
+    const nn = this.nnPrev; if (!nn) return;
+    const nB = this.d.nBody, cs = 0.5, grid = new Map();
+    const key = (x, y, z) => ((x + 512) * 1048576) + ((y + 512) * 1024) + (z + 512);
+    for (let i = 0; i < nB; i++) {
+      const kk = key(Math.floor(tp[i * 3] / cs), Math.floor(tp[i * 3 + 1] / cs), Math.floor(tp[i * 3 + 2] / cs));
+      const a = grid.get(kk); if (a) a.push(i); else grid.set(kk, [i]);
+    }
+    for (let i = 0; i < nV; i++) {
+      const o = (base + i) * 3, x = P[o], y = P[o + 1], z = P[o + 2];
+      const cx = Math.floor(x / cs), cy = Math.floor(y / cs), cz = Math.floor(z / cs);
+      let bi = -1, bd = 0.64;                                   // en fazla 0.8 birim (8 cm) uzaklıktaki köşe
+      for (let ax = -1; ax <= 1; ax++) for (let ay = -1; ay <= 1; ay++) for (let az = -1; az <= 1; az++) {
+        const a = grid.get(key(cx + ax, cy + ay, cz + az)); if (!a) continue;
+        for (const j of a) { const dx = x - tp[j * 3], dy = y - tp[j * 3 + 1], dz = z - tp[j * 3 + 2], d2 = dx * dx + dy * dy + dz * dz; if (d2 < bd) { bd = d2; bi = j; } }
+      }
+      if (bi < 0) continue;
+      const nx = nn[bi * 3], ny = nn[bi * 3 + 1], nz = nn[bi * 3 + 2], l = Math.hypot(nx, ny, nz) || 1;
+      const dd = ((x - tp[bi * 3]) * nx + (y - tp[bi * 3 + 1]) * ny + (z - tp[bi * 3 + 2]) * nz) / l;
+      if (dd < gap) { const m = Math.min(gap - dd, maxPush) / l; P[o] += nx * m; P[o + 1] += ny * m; P[o + 2] += nz * m; }
+    }
+  }
   fitCloth(tp) {
     const CL = this.d.clothes, P = this.geo.attributes.position.array, N = this.geo.attributes.normal.array;
     const S = [0, 1, 2].map(k => { const [a, b, den] = CL.scale[k]; return Math.abs(tp[a * 3 + k] - tp[b * 3 + k]) / den; });
@@ -404,6 +428,7 @@ export class View {
         for (let c = 0; c < 3; c++) P[o + c] = tp[CL.refs[r] * 3 + c] * CL.wts[r] + tp[CL.refs[r + 1] * 3 + c] * CL.wts[r + 1] + tp[CL.refs[r + 2] * 3 + c] * CL.wts[r + 2] + CL.offs[r + c] * S[c];
       }
       if (k === 'hat') this.pushHat(s, base);
+      else if (k === 'suit' || k === 'pants') this.clearBody(tp, P, base, s.nV);
       // normaller: giysinin kendi üçgenlerinden (gövde normalleri bu köşelerde yok). Üçgenler her yüzey için
       // ters yönlü bir çift olarak yazılmış; normal için yalnızca çiftin ilk üçgeni kullanılır.
       N.fill(0, base * 3, (base + s.nV) * 3);
