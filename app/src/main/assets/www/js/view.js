@@ -3,8 +3,10 @@ import { OrbitControls } from '../lib/OrbitControls.js';
 import { ageWeights } from './morph.js';
 import { Rig } from './rig.js';
 import { CLIPS, buildClip } from './anim.js';
+import { eyeTemplate, eyeColors } from './eye.js';
 
 const SKIN = new THREE.Color('#d9a891'), CLOTH = new THREE.Color('#4f6f9f');
+const EYE_FIT = 0.97;   // göz küresi yarıçapı = göz çukuruna en yakın köşe uzaklığı x bu oran
 
 export class View {
   constructor(canvas, data) {
@@ -25,15 +27,34 @@ export class View {
     floor.position.y = -8.2; this.scene.add(floor);
 
     const g = this.geo = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(data.nExp * 3), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(data.nExp * 3), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(data.nExp * 3), 3));
-    g.setIndex(new THREE.BufferAttribute(data.tris, 1));
-    const si = new Uint16Array(data.nExp * 4), sw = new Float32Array(data.nExp * 4);
+    // köşe düzeni: [gövde nExp] + [sol göz küresi] + [sağ göz küresi]
+    const et = this.et = eyeTemplate(), NV = this.NV = data.nExp + 2 * et.n;
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
+    const ix = new Uint16Array(data.tris.length + 2 * et.idx.length);
+    ix.set(data.tris);
+    for (let s = 0; s < 2; s++) for (let i = 0; i < et.idx.length; i++) ix[data.tris.length + s * et.idx.length + i] = et.idx[i] + data.nExp + s * et.n;
+    g.setIndex(new THREE.BufferAttribute(ix, 1));
+    const si = new Uint16Array(NV * 4), sw = new Float32Array(NV * 4);
     for (let e = 0; e < data.nExp; e++) {
       const k = data.expPos[e];
       for (let j = 0; j < 4; j++) { const w = data.skinW[k * 4 + j]; si[e * 4 + j] = w ? data.skinIdx[k * 4 + j] : 0; sw[e * 4 + j] = w / 255; }
     }
+    // göz küreleri tamamen kendi göz kemiğine (eye.L / eye.R) bağlanır
+    this.eyes = ['eye.L', 'eye.R'].map((nm, s) => {
+      const bone = data.skel.findIndex(b => b.name === nm), head = data.skel[bone].head;
+      let cx = 0, cy = 0, cz = 0;
+      for (const v of head) { cx += data.basePos[v * 3]; cy += data.basePos[v * 3 + 1]; cz += data.basePos[v * 3 + 2]; }
+      cx /= head.length; cy /= head.length; cz /= head.length;
+      const cand = [];                         // göz çukuruna yakın (önde) gövde köşeleri
+      for (let i = 0; i < data.nBody; i++) {
+        const dx = data.basePos[i * 3] - cx, dy = data.basePos[i * 3 + 1] - cy, dz = data.basePos[i * 3 + 2] - cz;
+        if (dz > 0 && dx * dx + dy * dy + dz * dz < 1) cand.push(i);
+      }
+      for (let i = 0; i < et.n; i++) { const e = data.nExp + s * et.n + i; si[e * 4] = bone; sw[e * 4] = 1; }
+      return { head, cand: Uint16Array.from(cand), first: data.nExp + s * et.n };
+    });
     g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
     this.rig = new Rig(data.skel);
@@ -126,9 +147,36 @@ export class View {
       const w = k < nBody ? cw[k] : 0;
       C[e3] = SKIN.r + (CLOTH.r - SKIN.r) * w; C[e3 + 1] = SKIN.g + (CLOTH.g - SKIN.g) * w; C[e3 + 2] = SKIN.b + (CLOTH.b - SKIN.b) * w;
     }
+    this.fitEyes(tp);
     this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = this.geo.attributes.color.needsUpdate = true;
     this.top = (ymax - ymin) * heightScale;
     this.rig.fit(tp); this.rebuild(); this.draw();
+  }
+  // Göz küreleri: merkez = göz kemiği başı, yarıçap = çukura en yakın köşe uzaklığı (göz boyutu hedefiyle birlikte büyür/küçülür)
+  fitEyes(tp) {
+    const P = this.geo.attributes.position.array, N = this.geo.attributes.normal.array, { et } = this;
+    for (const e of this.eyes) {
+      let cx = 0, cy = 0, cz = 0;
+      for (const v of e.head) { cx += tp[v * 3]; cy += tp[v * 3 + 1]; cz += tp[v * 3 + 2]; }
+      cx /= e.head.length; cy /= e.head.length; cz /= e.head.length;
+      let m = 1e9;
+      for (const i of e.cand) {
+        const dx = tp[i * 3] - cx, dy = tp[i * 3 + 1] - cy, dz = tp[i * 3 + 2] - cz, q = dx * dx + dy * dy + dz * dz;
+        if (q < m) m = q;
+      }
+      const R = Math.sqrt(m) * EYE_FIT;
+      for (let i = 0; i < et.n; i++) {
+        const o = (e.first + i) * 3, x = et.pos[i * 3], y = et.pos[i * 3 + 1], z = et.pos[i * 3 + 2];
+        P[o] = cx + x * R; P[o + 1] = cy + y * R; P[o + 2] = cz + z * R;
+        N[o] = x; N[o + 1] = y; N[o + 2] = z;
+      }
+    }
+  }
+  // Göz rengi: iris/göz akı renkleri köşe renginde (GLB'ye de yazılır)
+  setEyeColor(key) {
+    const C = this.geo.attributes.color, col = eyeColors(this.et, key);
+    for (const e of this.eyes) C.array.set(col, e.first * 3);
+    C.needsUpdate = true; this.draw();
   }
   // Hareketler: seçili hareketi mevcut vücuda göre yeniden kurar (şekil değişince çağrılır)
   rebuild() {

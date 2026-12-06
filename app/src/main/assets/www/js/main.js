@@ -2,12 +2,18 @@ import { loadData, Body, ageFromYears } from './morph.js';
 import { View } from './view.js';
 import { CATEGORIES, CLIPS } from './anim.js';
 import { buildGLB, saveGLB } from './export.js';
+import { EYE_COLORS } from './eye.js';
 
 const $ = s => document.querySelector(s);
 const err = m => { const e = $('#err'); e.textContent = String(m); e.hidden = false; };
 addEventListener('error', e => err(e.message));
 addEventListener('unhandledrejection', e => err(e.reason));
 
+// Yüz özellikleri: [anahtar, ad] — kaydırıcı -100..100, 0 = varsayılan (hedefler: tools/convert_makehuman.py FACE)
+const FACE = [['eyesize', 'Göz boyutu'], ['eyeopen', 'Göz açıklığı'], ['eyedist', 'Göz aralığı'], ['eyetilt', 'Göz eğimi'],
+  ['brow', 'Kaş yüksekliği'], ['nosesize', 'Burun boyutu'], ['nosewidth', 'Burun genişliği'], ['nosetip', 'Burun ucu'],
+  ['mouthw', 'Ağız genişliği'], ['lips', 'Dudak kalınlığı'], ['chinw', 'Çene genişliği'], ['chinfwd', 'Çene öne çıkıklığı'],
+  ['cheek', 'Yanak dolgunluğu'], ['ear', 'Kulak boyutu'], ['forehead', 'Alın yüksekliği'], ['headw', 'Kafa genişliği']];
 const GROUPS = { bebek: 1, cocuk: 8, ergen: 15, yetiskin: 30, yasli: 70 };
 let body, view, raf = 0, heightScale = 1;
 
@@ -51,6 +57,26 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     bindRange('#height', v => { heightScale = v / 100; $('#heightOut').textContent = v + '%'; });
     $('#age').addEventListener('change', () => refresh(true));
     $('#height').addEventListener('change', () => view.fit());
+    // yüz özellikleri: göz rengi + kaydırıcılar
+    const eyeRow = $('#eyeRow'), faceBox = $('#faceBox'), faceOut = {};
+    const setEye = k => { view.setEyeColor(k); $('#eyeName').textContent = EYE_COLORS[k][0]; mark('#eyeRow', k); };
+    for (const [k, [name, hex]] of Object.entries(EYE_COLORS)) {
+      const b = document.createElement('button'); b.dataset.k = k; b.title = name; b.setAttribute('aria-label', name);
+      b.style.background = hex; b.onclick = () => setEye(k); eyeRow.append(b);
+    }
+    for (const [k, name] of FACE) {
+      faceBox.insertAdjacentHTML('beforeend', `<label>${name} <span id="f_${k}_o">0</span></label><input id="f_${k}" type="range" min="-100" max="100" value="0">`);
+      faceOut[k] = $('#f_' + k + '_o');
+      $('#f_' + k).addEventListener('input', e => {
+        const v = +e.target.value; body.p.face[k] = v / 100; faceOut[k].textContent = v > 0 ? '+' + v : v; refresh();
+      });
+    }
+    $('#faceReset').onclick = () => {
+      body.p.face = {};
+      for (const [k] of FACE) { $('#f_' + k).value = 0; faceOut[k].textContent = '0'; }
+      refresh();
+    };
+    setEye('brown');
     // hareket listesi (kategorilere göre)
     const box = $('#animBox'), chosen = new Set();
     const none = document.createElement('div'); none.className = 'anim';

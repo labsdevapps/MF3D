@@ -44,7 +44,7 @@ export async function loadData(base = 'data/') {
 export class Body {
   constructor(data) {
     this.d = data;
-    this.p = { gender: 0.5, age: ageFromYears(30), muscle: 0.5, weight: 0.5, race: [0, 0, 1] };
+    this.p = { gender: 0.5, age: ageFromYears(30), muscle: 0.5, weight: 0.5, race: [0, 0, 1], face: {} };   // face: özellik -> -1..1
     this.pos = new Float32Array(data.nKept * 3);
   }
   weights() {
@@ -61,6 +61,7 @@ export class Body {
         const x = ga * mv * wv; if (x > 1e-4) out.push([`universal-${g}-${a}-${m}-${w}`, x]);
       }
     }
+    for (const [k, v] of Object.entries(this.p.face)) if (Math.abs(v) > 1e-3) out.push([`face-${k}-${v < 0 ? 'neg' : 'pos'}`, Math.abs(v)]);
     return out;
   }
   apply() {

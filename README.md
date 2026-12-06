@@ -10,3 +10,4 @@ Android uygulaması: bebekten yaşlıya, kız/erkek 3D insan karakteri (tek göv
 - GLB: metre cinsinden, ayaklar y=0, iskelet+deri dahil; İndirilenler klasörüne kaydedilir.
 
 Not: Gövdede yer tutucu giysi kaplaması vardır ve kapatılamaz (çocuk güvenliği). Gerçek giysiler sonraki aşamada.
+- Yüz özellikleri (Görünüm tipi altında): göz rengi (7 renk), göz boyutu/açıklığı/aralığı/eğimi, kaş, burun, ağız, dudak, çene, yanak, kulak, alın, kafa genişliği. Göz küresi kodla üretilir ve GLB'ye yazılır.

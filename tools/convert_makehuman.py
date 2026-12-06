@@ -8,7 +8,7 @@ Kullanım:
 Çıktı:
   body_mesh.bin   : gövde ağı (konum, UV, üçgenler) + başlık JSON
   targets.bin     : int16 nicemlenmiş köşe farkları
-  targets.json    : hedef adı -> {offset, scale}
+  targets.json    : hedef adı -> {offset, scale} (makro hedefler + face-<özellik>-neg/pos yüz hedefleri)
 """
 import sys, os, json, struct, array
 from collections import OrderedDict
@@ -94,6 +94,57 @@ for n in names:
     b = arr.tobytes()
     index[n] = {'offset': pos, 'scale': scale}
     blob += b; pos += len(b)
+# ---- yüz özellikleri: yan (l-/r-) hedefler birleştirilir; her özellik için -neg / -pos ----
+FACE = OrderedDict([
+    ('eyesize',   ([('eyes', 'eye-scale-decr', 2)], [('eyes', 'eye-scale-incr', 2)])),
+    ('eyedist',   ([('eyes', 'eye-trans-in', 2)], [('eyes', 'eye-trans-out', 2)])),
+    ('eyeopen',   ([('eyes', 'eye-height2-decr', 2)], [('eyes', 'eye-height2-incr', 2)])),
+    ('eyetilt',   ([('eyes', 'eye-corner1-down', 2), ('eyes', 'eye-corner2-up', 2)],
+                   [('eyes', 'eye-corner1-up', 2), ('eyes', 'eye-corner2-down', 2)])),
+    ('brow',      ([('eyebrows', 'eyebrows-trans-down', 0)], [('eyebrows', 'eyebrows-trans-up', 0)])),
+    ('nosesize',  ([('nose', n + '-decr', 0) for n in ('nose-scale-vert', 'nose-scale-horiz', 'nose-scale-depth')],
+                   [('nose', n + '-incr', 0) for n in ('nose-scale-vert', 'nose-scale-horiz', 'nose-scale-depth')])),
+    ('nosewidth', ([('nose', n + '-decr', 0) for n in ('nose-width1', 'nose-width2', 'nose-width3')],
+                   [('nose', n + '-incr', 0) for n in ('nose-width1', 'nose-width2', 'nose-width3')])),
+    ('nosetip',   ([('nose', 'nose-point-down', 0)], [('nose', 'nose-point-up', 0)])),
+    ('mouthw',    ([('mouth', 'mouth-scale-horiz-decr', 0)], [('mouth', 'mouth-scale-horiz-incr', 0)])),
+    ('lips',      ([('mouth', n + '-volume-decr', 0) for n in ('mouth-upperlip', 'mouth-lowerlip')],
+                   [('mouth', n + '-volume-incr', 0) for n in ('mouth-upperlip', 'mouth-lowerlip')])),
+    ('chinw',     ([('chin', 'chin-width-decr', 0)], [('chin', 'chin-width-incr', 0)])),
+    ('chinfwd',   ([('chin', 'chin-prominent-decr', 0)], [('chin', 'chin-prominent-incr', 0)])),
+    ('cheek',     ([('cheek', 'cheek-volume-decr', 2)], [('cheek', 'cheek-volume-incr', 2)])),
+    ('ear',       ([('ears', 'ear-scale-decr', 2)], [('ears', 'ear-scale-incr', 2)])),
+    ('forehead',  ([('forehead', 'forehead-scale-vert-decr', 0)], [('forehead', 'forehead-scale-vert-incr', 0)])),
+    ('headw',     ([('head', 'head-scale-horiz-decr', 0)], [('head', 'head-scale-horiz-incr', 0)])),
+])
+def read_target(path):
+    d = {}
+    for line in open(path):
+        if line.startswith('#') or not line.strip(): continue
+        p = line.split()
+        if int(p[0]) in kmap: d[kmap[int(p[0])]] = (float(p[1]), float(p[2]), float(p[3]))
+    return d
+def face_target(parts):
+    acc = {}
+    for folder, name, sided in parts:
+        files = [name] if not sided else ['l-' + name, 'r-' + name]
+        for f in files:
+            for i, t in read_target(os.path.join(src, 'targets', folder, f + '.target')).items():
+                a = acc.setdefault(i, [0.0, 0.0, 0.0])
+                for c in range(3): a[c] += t[c]
+    return acc
+for key, (neg, pos_) in FACE.items():
+    for sfx, parts in (('neg', neg), ('pos', pos_)):
+        d = face_target(parts)
+        assert d, key + sfx
+        mx = max(abs(c) for t in d.values() for c in t) or 1e-9
+        scale = mx / 32767.0
+        arr = array.array('h', [0]) * (len(kept) * 3)
+        for i, t in d.items():
+            for c in range(3): arr[i * 3 + c] = round(t[c] / scale)
+        b = arr.tobytes()
+        index['face-%s-%s' % (key, sfx)] = {'offset': pos, 'scale': scale}
+        blob += b; pos += len(b)
 open(os.path.join(out, 'targets.bin'), 'wb').write(blob)
 json.dump(index, open(os.path.join(out, 'targets.json'), 'w'))
 print('köşe', len(kept), 'gövde', nBody, 'üçgen', len(tris) // 3, 'hedef', len(names), 'targets.bin', len(blob) // 1024, 'KB')
