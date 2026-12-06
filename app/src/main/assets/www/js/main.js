@@ -222,6 +222,14 @@ function minorSafe(o) {
   if (o.pants === 'none') o.pants = safeOf('pants');
   return o;
 }
+// Gorunum tipi: dunya nufus dagilimina yakin agirlikli secim
+const RACE_WEIGHTS = [['as', 59], ['af', 18], ['mix', 14], ['eu', 9]];
+function pickRaceWeighted() {
+  const total = RACE_WEIGHTS.reduce((s, [, w]) => s + w, 0);
+  let r = Math.random() * total;
+  for (const [name, w] of RACE_WEIGHTS) { if ((r -= w) < 0) return name; }
+  return 'as';
+}
 const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || {}).name || 'none';
     const buildPrompt = wish => {
       const faceEx = {}; for (const [k] of FACE) faceEx[k] = 0;
@@ -398,7 +406,7 @@ const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || 
         const brows = data.hair.variants.filter(v => v.kind === 'brow');
         const lashes = data.hair.variants.filter(v => v.kind === 'lash');
         const hair = hairs.length ? randomPick(hairs).name : 'none';
-        const race = randomPick(['eu', 'as', 'af', 'mix']);
+        const race = pickRaceWeighted();
         const hairColor = randomColor(['black', 'darkbrown', 'brown', 'red', 'blond', 'gray']);
         const face = {};
         for (const [key, value] of Object.entries(base.face)) face[key] = vary(value, 12);
