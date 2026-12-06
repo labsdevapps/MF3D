@@ -98,6 +98,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
       for (const [k] of FACE) { $('#f_' + k).value = 0; faceOut[k].textContent = '0'; }
       refresh();
     };
+    $('#faceFocus').onclick = () => view.focusFace();
     setEye('brown');
     // hareket listesi (kategorilere göre)
     const box = $('#animBox'), chosen = new Set();

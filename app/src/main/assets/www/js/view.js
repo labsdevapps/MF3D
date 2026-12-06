@@ -18,7 +18,7 @@ export class View {
     this.scene.background = new THREE.Color('#1c2128');
     this.cam = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
     this.ctl = new OrbitControls(this.cam, canvas);
-    this.ctl.enableDamping = false; this.ctl.enablePan = false;
+    this.ctl.enableDamping = false; this.ctl.enablePan = true; this.ctl.screenSpacePanning = true;
     this.ctl.minPolarAngle = 0.3; this.ctl.maxPolarAngle = 1.75;
     this.ctl.addEventListener('change', () => this.draw());
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#3a3f48', 1.1));
@@ -306,6 +306,13 @@ export class View {
     this.mixer.update(dt); this.applyJaw();
     this.r.render(this.scene, this.cam);
     requestAnimationFrame(() => this.tick());
+  }
+  focusFace() {
+    const h = Math.max(this.top, 6), fy = -8.2 + h * 0.9;
+    const H = this.r.domElement.clientHeight || 1, f = Math.max(0.3, (H - (this.inset || 0)) / H);
+    const dist = (h * 0.14) / (f * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)));
+    this.ctl.target.set(0, fy, 0);
+    this.cam.position.set(0, fy + h * 0.01, dist); this.ctl.update(); this.draw();
   }
   fit() {
     const h = Math.max(this.top, 6), cy = -8.2 + h / 2;
