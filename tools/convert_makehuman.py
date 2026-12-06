@@ -97,3 +97,37 @@ for n in names:
 open(os.path.join(out, 'targets.bin'), 'wb').write(blob)
 json.dump(index, open(os.path.join(out, 'targets.json'), 'w'))
 print('köşe', len(kept), 'gövde', nBody, 'üçgen', len(tris) // 3, 'hedef', len(names), 'targets.bin', len(blob) // 1024, 'KB')
+
+# ---- iskelet + deri ağırlıkları (CC0: rigs/default.mhskel, default_weights.mhw) ----
+sk = json.load(open(os.path.join(src, 'rigs/default.mhskel')))
+wt = json.load(open(os.path.join(src, 'rigs/default_weights.mhw')))['weights']
+bones = sk['bones']
+order, seen = [], set()
+def visit(n):
+    if n in seen: return
+    if bones[n]['parent']: visit(bones[n]['parent'])
+    seen.add(n); order.append(n)
+for n in sorted(bones): visit(n)
+bidx = {n: i for i, n in enumerate(order)}
+def jv(name):
+    vs = sk['joints'][name]
+    assert all(v in kmap for v in vs), f'eklem köşesi saklanmadı: {name}'
+    return [kmap[v] for v in vs]
+# yalnızca eklem (kemik başı) konumu gerekir; kuyruk kullanılmaz
+skel = {'bones': [{'name': n, 'parent': bidx[bones[n]['parent']] if bones[n]['parent'] else -1,
+                   'head': jv(bones[n]['head'])} for n in order]}
+json.dump(skel, open(os.path.join(out, 'skeleton.json'), 'w'), separators=(',', ':'))
+infl = [[] for _ in range(nBody)]
+for n, lst in wt.items():
+    for v, w in lst:
+        if v < nBody and w > 0: infl[v].append((w, bidx[n]))
+sidx, swt = bytearray(nBody * 4), bytearray(nBody * 4)
+for v, l in enumerate(infl):
+    l.sort(reverse=True); l = l[:4]
+    s = sum(w for w, _ in l) or 1.0
+    q = [round(w / s * 255) for w, _ in l]
+    if q: q[0] += 255 - sum(q)          # toplam tam 255
+    for j, ((_, b), qq) in enumerate(zip(l, q)):
+        sidx[v * 4 + j] = b; swt[v * 4 + j] = qq
+open(os.path.join(out, 'skin.bin'), 'wb').write(bytes(sidx) + bytes(swt))
+print('kemik', len(order), 'skin.bin', (len(sidx) + len(swt)) // 1024, 'KB; ağırlıksız köşe', sum(1 for l in infl if not l))

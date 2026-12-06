@@ -1,0 +1,43 @@
+import * as THREE from 'three';
+
+// MakeHuman varsayılan iskeleti. Kemikler dünya eksenlerine hizalıdır (dinlenme dönüşü = birim);
+// böylece hareketler "X ekseni çevresinde ileri-geri, Z ekseni çevresinde yana" diye basitçe yazılır.
+// Gövde +Z'ye bakar, karakterin solu (.L) +X yönündedir.
+export class Rig {
+  constructor(skel) {
+    this.defs = skel;
+    this.bones = skel.map(d => {
+      const b = new THREE.Bone(); b.name = d.name.replace('.', '_'); return b;
+    });
+    this.byName = {};
+    skel.forEach((d, i) => {
+      this.byName[this.bones[i].name] = this.bones[i];
+      if (d.parent >= 0) this.bones[d.parent].add(this.bones[i]);
+    });
+    this.root = this.bones[0];
+    this.skeleton = new THREE.Skeleton(this.bones);
+    this.head = {};              // kemik adı -> dinlenme konumu (dünya, mesh koordinatı)
+  }
+  // tp: dönüştürülmüş saklanan köşe konumları (x,y,z dizisi). Dinlenme duruşunu yeniden kurar.
+  fit(tp) {
+    const H = this.head;
+    this.defs.forEach((d, i) => {
+      let x = 0, y = 0, z = 0;
+      for (const v of d.head) { x += tp[v * 3]; y += tp[v * 3 + 1]; z += tp[v * 3 + 2]; }
+      const n = d.head.length;
+      H[this.bones[i].name] = new THREE.Vector3(x / n, y / n, z / n);
+    });
+    this.defs.forEach((d, i) => {
+      const b = this.bones[i], h = H[b.name];
+      if (d.parent >= 0) b.position.copy(h).sub(H[this.bones[d.parent].name]); else b.position.copy(h);
+      b.quaternion.identity(); b.scale.set(1, 1, 1);
+    });
+    this.root.updateMatrixWorld(true);
+    this.skeleton.calculateInverses();
+    // ölçüler (hareketlerin vücuda uyması için)
+    const y = n => H[n].y;
+    this.legLen = y('upperleg01_L') - y('foot_L');
+    this.thigh = H['upperleg01_L'].distanceTo(H['lowerleg01_L']);
+    this.rootPos = this.root.position.clone();
+  }
+}

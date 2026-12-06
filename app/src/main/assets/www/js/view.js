@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
 import { ageWeights } from './morph.js';
+import { Rig } from './rig.js';
+import { CLIPS, buildClip } from './anim.js';
 
 const SKIN = new THREE.Color('#d9a891'), CLOTH = new THREE.Color('#4f6f9f');
 
@@ -27,8 +29,20 @@ export class View {
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(data.nExp * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(data.nExp * 3), 3));
     g.setIndex(new THREE.BufferAttribute(data.tris, 1));
-    this.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 }));
+    const si = new Uint16Array(data.nExp * 4), sw = new Float32Array(data.nExp * 4);
+    for (let e = 0; e < data.nExp; e++) {
+      const k = data.expPos[e];
+      for (let j = 0; j < 4; j++) { const w = data.skinW[k * 4 + j]; si[e * 4 + j] = w ? data.skinIdx[k * 4 + j] : 0; sw[e * 4 + j] = w / 255; }
+    }
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    this.rig = new Rig(data.skel);
+    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 });
+    this.mesh = new THREE.SkinnedMesh(g, this.mat); this.mesh.name = 'MakeHuman3D';
+    this.mesh.add(this.rig.root); this.mesh.bind(this.rig.skeleton, new THREE.Matrix4());
     this.mesh.frustumCulled = false; this.scene.add(this.mesh);
+    this.tp = new Float32Array(data.nKept * 3);
+    this.cur = null; this.mixer = null; this.clock = new THREE.Clock();
     this.kn = new Float32Array(data.nKept * 3);
     this.kc = new Float32Array(data.nKept);
     this.scale = 1; this.top = 0;
@@ -101,19 +115,42 @@ export class View {
     }
     const nn = A;
     const P = this.geo.attributes.position.array, N = this.geo.attributes.normal.array, C = this.geo.attributes.color.array;
+    // ölçek ve yükseklik doğrudan köşelere işlenir (ayaklar y=-8.2'de); iskelet aynı dönüşümle kurulur
+    const s = heightScale, dy = -8.2 - ymin * s, tp = this.tp;
+    for (let i = 0; i < nKept; i++) { tp[i * 3] = pos[i * 3] * s; tp[i * 3 + 1] = pos[i * 3 + 1] * s + dy; tp[i * 3 + 2] = pos[i * 3 + 2] * s; }
     for (let e = 0; e < nExp; e++) {
       const k = expPos[e], k3 = k * 3, e3 = e * 3;
-      P[e3] = pos[k3]; P[e3 + 1] = pos[k3 + 1]; P[e3 + 2] = pos[k3 + 2];
+      P[e3] = tp[k3]; P[e3 + 1] = tp[k3 + 1]; P[e3 + 2] = tp[k3 + 2];
       const l = Math.hypot(nn[k3], nn[k3 + 1], nn[k3 + 2]) || 1;
       N[e3] = nn[k3] / l; N[e3 + 1] = nn[k3 + 1] / l; N[e3 + 2] = nn[k3 + 2] / l;
       const w = k < nBody ? cw[k] : 0;
       C[e3] = SKIN.r + (CLOTH.r - SKIN.r) * w; C[e3 + 1] = SKIN.g + (CLOTH.g - SKIN.g) * w; C[e3 + 2] = SKIN.b + (CLOTH.b - SKIN.b) * w;
     }
     this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = this.geo.attributes.color.needsUpdate = true;
-    // ayaklar y=-8.2'de kalsın, boy ölçeği ayaklardan
-    this.mesh.scale.setScalar(heightScale);
-    this.mesh.position.y = -8.2 - ymin * heightScale;
-    this.top = (ymax - ymin) * heightScale; this.draw();
+    this.top = (ymax - ymin) * heightScale;
+    this.rig.fit(tp); this.rebuild(); this.draw();
+  }
+  // Hareketler: seçili hareketi mevcut vücuda göre yeniden kurar (şekil değişince çağrılır)
+  rebuild() {
+    this.rig.bones.forEach(b => b.quaternion.identity());
+    if (this.mixer) { this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.mesh); this.mixer = null; }
+    if (!this.cur) return;
+    this.mixer = new THREE.AnimationMixer(this.mesh);
+    this.mixer.clipAction(buildClip(CLIPS.find(c => c.id === this.cur), this.rig)).play();
+    this.mixer.update(this._t || 0);
+  }
+  play(id) {
+    this.cur = id; this._t = 0; this.rebuild(); this.clock.getDelta();
+    if (id && !this._loop) { this._loop = true; requestAnimationFrame(() => this.tick()); }
+    if (!id) this.draw();
+  }
+  tick() {
+    if (!this.cur) { this._loop = false; return; }
+    const dt = Math.min(this.clock.getDelta(), 0.1);
+    this._t = (this._t || 0) + dt;
+    this.mixer.update(dt);
+    this.r.render(this.scene, this.cam);
+    requestAnimationFrame(() => this.tick());
   }
   fit() {
     const h = Math.max(this.top, 6), cy = -8.2 + h / 2;

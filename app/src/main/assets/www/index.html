@@ -19,6 +19,14 @@ label{display:flex;justify-content:space-between;color:var(--mut);font-size:13px
 input[type=range]{width:100%;accent-color:var(--acc);margin:4px 0}
 h4{margin:12px 0 0;font-size:12px;letter-spacing:.06em;color:var(--mut);text-transform:uppercase}
 #err{position:fixed;top:0;left:0;right:0;background:#a22;color:#fff;padding:8px;font-size:12px;z-index:9;white-space:pre-wrap}
+h4+.hint{color:var(--mut);font-size:12px;margin:4px 0}
+.anim{display:flex;align-items:center;gap:8px;margin:6px 0}
+.anim button{flex:1;padding:9px;border:1px solid #3a424d;background:none;color:var(--fg);border-radius:10px;font-size:14px;text-align:left}
+.anim button.on{background:var(--acc);border-color:var(--acc)}
+.anim input{width:22px;height:22px;accent-color:var(--acc)}
+#export{width:100%;margin:10px 0 4px;padding:12px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:15px}
+#export:disabled{opacity:.6}
+#toast{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));background:#222b;color:#fff;padding:10px 12px;border-radius:10px;font-size:13px;z-index:8}
 #loading{position:fixed;inset:0;display:grid;place-items:center;color:var(--mut)}
 </style>
 </head>
@@ -39,7 +47,12 @@ h4{margin:12px 0 0;font-size:12px;letter-spacing:.06em;color:var(--mut);text-tra
   <label>Boy ayarı <span id="heightOut">100%</span></label><input id="height" type="range" min="90" max="110" value="100">
   <h4>Görünüm tipi</h4>
   <div class="row" id="raceRow"><button data-k="eu">Avrupa</button><button data-k="as">Asya</button><button data-k="af">Afrika</button><button data-k="mix">Karışık</button></div>
+  <h4>Hareket</h4>
+  <div class="hint">Önizlemek için adına dokun. Sağdaki kutu işaretliyse GLB dosyasına yazılır.</div>
+  <div id="animBox"></div>
+  <button id="export">GLB olarak kaydet</button>
 </div>
+<div id="toast" hidden></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

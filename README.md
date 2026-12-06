@@ -6,4 +6,7 @@ Android uygulaması: bebekten yaşlıya, kız/erkek 3D insan karakteri (tek göv
 - Veri üretimi: `tools/convert_makehuman.py` (MakeHuman deposundan)
 - Derleme: GitHub Actions > Build APK > Artifacts
 
+- Hareketler (kodla üretilir, APK'ya gömülü): Temel — bekleme, yürüme, koşma. GLB'ye yalnızca işaretlenenler yazılır.
+- GLB: metre cinsinden, ayaklar y=0, iskelet+deri dahil; İndirilenler klasörüne kaydedilir.
+
 Not: Gövdede yer tutucu giysi kaplaması vardır ve kapatılamaz (çocuk güvenliği). Gerçek giysiler sonraki aşamada.

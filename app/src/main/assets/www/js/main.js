@@ -1,5 +1,7 @@
 import { loadData, Body, ageFromYears } from './morph.js';
 import { View } from './view.js';
+import { CATEGORIES, CLIPS } from './anim.js';
+import { buildGLB, saveGLB } from './export.js';
 
 const $ = s => document.querySelector(s);
 const err = m => { const e = $('#err'); e.textContent = String(m); e.hidden = false; };
@@ -49,6 +51,32 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     bindRange('#height', v => { heightScale = v / 100; $('#heightOut').textContent = v + '%'; });
     $('#age').addEventListener('change', () => refresh(true));
     $('#height').addEventListener('change', () => view.fit());
+    // hareket listesi (kategorilere göre)
+    const box = $('#animBox'), chosen = new Set();
+    const none = document.createElement('div'); none.className = 'anim';
+    none.innerHTML = '<button class="on" data-id="">Hareketsiz</button>'; box.append(none);
+    const setOn = id => box.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+    none.firstChild.onclick = () => { view.play(null); setOn(''); };
+    for (const cat of CATEGORIES) {
+      const h = document.createElement('h4'); h.textContent = cat.name; box.append(h);
+      for (const c of CLIPS.filter(x => x.cat === cat.id)) {
+        const row = document.createElement('div'); row.className = 'anim';
+        row.innerHTML = `<button data-id="${c.id}">${c.name}</button><input type="checkbox" aria-label="${c.name} GLB'ye ekle">`;
+        row.firstChild.onclick = () => { view.play(c.id); setOn(c.id); };
+        row.lastChild.onchange = e => e.target.checked ? chosen.add(c.id) : chosen.delete(c.id);
+        box.append(row);
+      }
+    }
+    const toast = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => e.hidden = true, 3500); };
+    $('#export').onclick = async () => {
+      const btn = $('#export'); btn.disabled = true;
+      try {
+        const ids = CLIPS.filter(c => chosen.has(c.id)).map(c => c.id);
+        const buf = await buildGLB(view, ids);
+        const name = `makehuman_${Math.round(body.years())}yas_${body.p.gender < 0.5 ? 'kadin' : 'erkek'}.glb`;
+        toast(await saveGLB(buf, name) + (ids.length ? ` (${ids.length} hareket)` : ' (hareketsiz)'));
+      } catch (e) { err(e); } finally { btn.disabled = false; }
+    };
     $('#toggle').onclick = () => { $('#panel').classList.toggle('closed'); syncInset(); };
     addEventListener('resize', syncInset);
     mark('#raceRow', 'eu');

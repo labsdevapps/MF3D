@@ -19,10 +19,12 @@ const triple = (v, a, b, c) => {
 };
 
 export async function loadData(base = 'data/') {
-  const [m, t, idx] = await Promise.all([
+  const [m, t, idx, skel, skin] = await Promise.all([
     fetch(base + 'body_mesh.bin').then(r => r.arrayBuffer()),
     fetch(base + 'targets.bin').then(r => r.arrayBuffer()),
     fetch(base + 'targets.json').then(r => r.json()),
+    fetch(base + 'skeleton.json').then(r => r.json()),
+    fetch(base + 'skin.bin').then(r => r.arrayBuffer()),
   ]);
   const hl = new DataView(m).getUint32(0, true);
   const h = JSON.parse(new TextDecoder().decode(new Uint8Array(m, 4, hl)));
@@ -34,6 +36,8 @@ export async function loadData(base = 'data/') {
     expUV: new Float32Array(m, b + o.expUV, h.nExp * 2),
     tris: new Uint16Array(m, b + o.tris, h.nTri * 3),
     targets: new Int16Array(t), index: idx,
+    skel: skel.bones,
+    skinIdx: new Uint8Array(skin, 0, h.nBody * 4), skinW: new Uint8Array(skin, h.nBody * 4, h.nBody * 4),
   };
 }
 
