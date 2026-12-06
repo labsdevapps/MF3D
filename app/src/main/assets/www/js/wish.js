@@ -127,7 +127,7 @@ export function parseWish(text) {
     if (used.has(i) || wgt !== undefined) return;
     const n = T[i + 1] || '', m = mod(T, i);
     if ((T[i - 1] === 'normal' || T[i - 1] === 'orta') && /^(kilo|yapi)/.test(t)) { wgt = 50; used.add(i); return; }
-    if (/^(kilolu|sisman|obez|tombul|toplu|dolgun|tosun)/.test(t) && !FACEN.test(n)) { wgt = t.startsWith('obez') ? 95 : m > 0 ? 92 : m < 0 ? 64 : 78; used.add(i); return; }
+    if (/^(kilolu|sisman|obez|tombul|toplu|dolgun|tosun)/.test(t) && !FACEN.test(n)) { wgt = t.startsWith('obez') ? 95 : m > 0 ? 97 : m < 0 ? 72 : 86; used.add(i); return; }
     if (/^(zayif|ince|ciliz|siska|narin|kemikli|incecik)/.test(t) && !FACEN.test(n)) { wgt = t.startsWith('siska') ? 6 : m > 0 ? 6 : m < 0 ? 32 : 18; used.add(i); }
   });
   if (wgt === undefined && seq('iri', 'yapi')) { wgt = 72; mus = 66; }
