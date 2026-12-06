@@ -464,7 +464,8 @@ def _obj(folder, name):
     return p if _o.path.exists(p) else sorted(_g.glob(_o.path.join(folder, '*.obj')))[0]
 def _tex(folder):
     import glob as _g, os as _o
-    c = _g.glob(_o.path.join(folder, '*diffuse*.png'))
+    c = _g.glob(_o.path.join(folder, '*diffuse.png'))  # tam eslesme once
+    if not c: c = _g.glob(_o.path.join(folder, '*diffuse*.png'))
     if not c:
         c = [f for f in _g.glob(_o.path.join(folder, '*.png')) if not any(s in _o.path.basename(f).lower() for s in ('norm', 'spec', 'nrm'))]
     return sorted(c)[0]
