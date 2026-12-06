@@ -39,6 +39,10 @@ textarea{width:100%;margin:6px 0;padding:10px;border-radius:8px;border:1px solid
 #applyChar{width:100%;margin:6px 0 4px;padding:12px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:15px}
 #applyChar:disabled,#randomChar:disabled{opacity:.6}
 #randomChar{width:100%;margin:0 0 8px;padding:12px;border:1px solid #4f8cff;border-radius:10px;background:#303b4b;color:#eaf1ff;font-size:15px}
+#photoBtn{width:100%;margin:6px 0 6px;padding:12px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:15px}
+.seg{display:flex;gap:4px;margin:0 0 6px;padding:3px;background:#1c2128;border:1px solid #3a424d;border-radius:12px}
+.seg button{flex:1;padding:7px 0;border:0;border-radius:9px;background:none;color:var(--mut);font-size:13px;transition:background .15s,color .15s}
+.seg button.on{background:var(--acc);color:#fff;box-shadow:0 1px 6px #0006}
 </style>
 </head>
 <body>
@@ -51,9 +55,10 @@ textarea{width:100%;margin:6px 0;padding:10px;border-radius:8px;border:1px solid
   <textarea id="wish" rows="3" placeholder="Örn: 35 yaşında, esmer, kıvırcık saçlı, güler yüzlü bir adam. Takım elbise giysin."></textarea>
   <div class="row" id="aiRow"><button data-ai="claude">Claude</button><button data-ai="chatgpt">ChatGPT</button><button data-ai="gemini">Gemini</button></div>
   <div class="hint">1) Bir yapay zekâ butonuna bas: hazır metin uygulamaya gelir, Gönder'e bas. 2) Gelen cevabı kopyala. 3) Buraya dönüp aşağıdaki butona bas.</div>
-  <button type="button" id="photoBtn">Fotoğraftan yüz oranı al</button>
+  <button type="button" id="photoBtn">📷 Fotoğraftan yüz oranı al</button>
 <input type="file" id="photoIn" accept="image/*" hidden>
-<div class="hint" id="photoStatus"></div>
+<div class="seg" id="sexRow"><button type="button" data-k="kiz">♀ Kadın</button><button type="button" data-k="erkek">♂ Erkek</button></div>
+<div class="hint" id="photoStatus">Önce cinsiyeti seç, sonra fotoğrafı yükle.</div>
 <button id="applyChar">Cevabı panodan yapıştır ve karakteri oluştur</button>
   <button id="randomChar">✦ Güzel rastgele karakter oluştur</button>
   <label>Yaş <span id="yearsOut"></span></label><input id="age" type="range" min="1" max="90" value="30">
