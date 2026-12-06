@@ -302,39 +302,57 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
       if (!options.silent) toast(typeof o.not === 'string' && o.not.trim() ? o.not.trim().slice(0, 240) : 'Karakter hazır');
     };
 
-    // Estetik rastgele karakterler: tamamen rastgele sayılar yerine dengeli tasarım profilleri.
+    // Kontrollü kombinasyon üretimi: uyumlu karakter temaları + geniş varyasyon havuzu.
     const randomPick = list => list[Math.floor(Math.random() * list.length)];
-    const RANDOM_STYLES = [
-      { name: 'Şehirli ve zarif', gender: 0, age: 29, weight: 43, muscle: 38, height: 102, race: 'eu', eye: 'green', hair_color: 'darkbrown', suit_color: 'black', shoes_color: 'black', face: { eyesize: 8, eyeopen: 12, eyetilt: 8, brow: 5, nosesize: -5, mouthw: 8, lips: 12, cheek: 10, chinw: -5 } },
-      { name: 'Modern ve karizmatik', gender: 100, age: 34, weight: 48, muscle: 58, height: 105, race: 'eu', eye: 'hazel', hair_color: 'darkbrown', suit_color: 'blue', shoes_color: 'brown', face: { eyesize: 3, eyetilt: 4, brow: -5, nosesize: 4, nosewidth: -5, mouthw: 5, chinw: 10, chinfwd: 8, cheek: 4 } },
-      { name: 'Sportif ve dinamik', gender: 100, age: 26, weight: 46, muscle: 76, height: 106, race: 'af', eye: 'brown', hair_color: 'black', suit_color: 'gray', shoes_color: 'black', face: { eyesize: 2, brow: -4, nosewidth: 5, mouthw: 6, chinw: 8, chinfwd: 5 } },
-      { name: 'Sanatçı ruhlu', gender: 0, age: 31, weight: 46, muscle: 35, height: 99, race: 'as', eye: 'brown', hair_color: 'black', suit_color: 'green', shoes_color: 'brown', face: { eyesize: 12, eyeopen: 10, eyedist: 5, eyetilt: 10, brow: 6, nosesize: -8, mouthw: 5, lips: 15, cheek: 12 } },
-      { name: 'Klasik ve güven veren', gender: 100, age: 42, weight: 54, muscle: 52, height: 101, race: 'mix', eye: 'brown', hair_color: 'brown', suit_color: 'black', shoes_color: 'black', face: { brow: -3, nosesize: 3, nosewidth: 2, mouthw: 3, chinw: 8, chinfwd: 6, headw: 3 } },
-      { name: 'Zarif ve enerjik', gender: 0, age: 24, weight: 40, muscle: 34, height: 101, race: 'af', eye: 'amber', hair_color: 'black', suit_color: 'red', shoes_color: 'black', face: { eyesize: 10, eyeopen: 8, eyetilt: 5, brow: 4, nosewidth: -5, mouthw: 8, lips: 10, cheek: 8, chinw: -4 } },
-      { name: 'Rahat ve doğal', gender: 100, age: 30, weight: 50, muscle: 48, height: 100, race: 'as', eye: 'brown', hair_color: 'black', suit_color: 'green', shoes_color: 'gray', face: { eyesize: 5, eyeopen: 4, brow: 2, nosewidth: -2, mouthw: 4, chinw: 4 } },
-      { name: 'Olgun ve sofistike', gender: 0, age: 46, weight: 50, muscle: 42, height: 98, race: 'eu', eye: 'gray', hair_color: 'gray', suit_color: 'blue', shoes_color: 'black', face: { eyesize: 4, brow: 2, nosesize: 2, mouthw: 6, lips: 8, cheek: 5, chinw: -2 } }
+    const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+    const vary = (base, spread, min = -100, max = 100) => Math.max(min, Math.min(max, base + randomInt(-spread, spread)));
+    const RANDOM_ARCHETYPES = [
+      { gender: 0, muscle: 34, weight: 43, height: 101, face: { eyesize: 10, eyeopen: 8, eyetilt: 5, brow: 4, mouthw: 7, lips: 9, cheek: 8 } },
+      { gender: 100, muscle: 58, weight: 49, height: 104, face: { brow: -4, nosewidth: 3, mouthw: 4, chinw: 8, chinfwd: 7 } },
+      { gender: 0, muscle: 42, weight: 51, height: 98, face: { eyesize: 5, eyeopen: 5, nosesize: 3, mouthw: 5, lips: 6, cheek: 4 } },
+      { gender: 100, muscle: 72, weight: 46, height: 106, face: { brow: -7, nosewidth: 5, chinw: 9, chinfwd: 9, headw: 3 } },
+      { gender: 0, muscle: 38, weight: 40, height: 103, face: { eyesize: 12, eyeopen: 10, eyedist: 4, eyetilt: 8, lips: 12, cheek: 10, chinw: -4 } },
+      { gender: 100, muscle: 48, weight: 55, height: 100, face: { eyesize: 3, brow: 1, nosesize: 2, mouthw: 6, chinw: 5 } }
     ];
+    const randomColor = list => randomPick(list);
     $('#randomChar').onclick = async () => {
       const btn = $('#randomChar'); btn.disabled = true;
       try {
-        const style = randomPick(RANDOM_STYLES);
-        const gender = style.gender >= 50 ? 'male' : 'female';
-        const suits = data.clothes.variants.filter(v => v.kind === 'suit' && (v.gender === gender || v.gender === 'unisex'));
-        const shoes = data.clothes.variants.filter(v => v.kind === 'shoes' && (v.gender === gender || v.gender === 'unisex'));
-        const hair = data.hair.variants.filter(v => v.kind === 'hair');
+        const base = randomPick(RANDOM_ARCHETYPES);
+        const genderValue = Math.random() < 0.5 ? 0 : 100;
+        const gender = genderValue >= 50 ? 'male' : 'female';
+        const clothing = kind => {
+          const list = data.clothes.variants.filter(v => v.kind === kind && (v.gender === gender || v.gender === 'unisex'));
+          return list.length ? randomPick(list).name : 'none';
+        };
+        const hairs = data.hair.variants.filter(v => v.kind === 'hair');
+        const brows = data.hair.variants.filter(v => v.kind === 'brow');
+        const lashes = data.hair.variants.filter(v => v.kind === 'lash');
+        const hair = hairs.length ? randomPick(hairs).name : 'none';
+        const race = randomPick(['eu', 'as', 'af', 'mix']);
+        const hairColor = randomColor(['black', 'darkbrown', 'brown', 'red', 'blond', 'gray']);
+        const face = {};
+        for (const [key, value] of Object.entries(base.face)) face[key] = vary(value, 12);
+        // Her üretimde yüzün birkaç özelliği de bağımsız ama ölçülü değişir.
+        for (const [key, spread] of Object.entries({ eyesize: 8, eyeopen: 8, eyedist: 7, eyetilt: 8, brow: 8, nosesize: 9, nosewidth: 8, nosetip: 8, mouthw: 8, lips: 8, chinw: 8, chinfwd: 8, cheek: 8, ear: 6, forehead: 7, headw: 7 })) {
+          if (face[key] === undefined || Math.random() < 0.42) face[key] = randomInt(-spread, spread);
+        }
+        const hat = Math.random() < 0.22 ? clothing('hat') : 'none';
         const o = {
-          age: style.age, gender: style.gender, weight: style.weight, muscle: style.muscle,
-          height: style.height, race: style.race, body: style.muscle >= 70 ? 'muscle' : 'standard',
-          eye: style.eye, hair: hair.length ? randomPick(hair).name : 'none',
-          hair_color: style.hair_color, brow_color: style.hair_color === 'gray' ? 'gray' : style.hair_color === 'red' ? 'brown' : style.hair_color,
-          face: { ...style.face },
-          suit: suits.length ? randomPick(suits).name : 'none',
-          suit_color: style.suit_color,
-          shoes: shoes.length ? randomPick(shoes).name : 'none',
-          shoes_color: style.shoes_color,
-          hat: 'none', hat_color: 'original'
+          age: randomInt(21, 58), gender: genderValue,
+          weight: vary(base.weight, 10, 30, 68), muscle: vary(base.muscle, 13, 20, 88),
+          height: vary(base.height, 6, 94, 108), race,
+          body: base.muscle > 68 && Math.random() < 0.55 ? 'muscle' : 'standard',
+          eye: randomColor(Object.keys(EYE_COLORS)), hair,
+          hair_color: hairColor, brow_color: hairColor === 'red' ? 'brown' : hairColor,
+          face, suit: clothing('suit'), suit_color: randomColor(['black', 'gray', 'red', 'pink', 'blue', 'green', 'brown']),
+          shoes: clothing('shoes'), shoes_color: randomColor(['black', 'gray', 'brown']),
+          hat, hat_color: randomColor(['black', 'gray', 'red', 'blue', 'brown'])
         };
         await applyChar(o, { silent: true });
+        // Kaş ve kirpik varyasyonlarını da mevcut seçim alanlarına uygula.
+        if (brows.length) { const b = randomPick(brows).name; $('#browSel').value = b; view.setHair('brow', b); }
+        if (lashes.length) { const l = randomPick(lashes).name; $('#lashSel').value = l; view.setHair('lash', l); }
       } catch (e) { toast('Karakter oluşturulamadı: ' + (e.message || e)); }
       finally { btn.disabled = false; }
     };
