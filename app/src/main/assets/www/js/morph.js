@@ -1,0 +1,73 @@
+// MakeHuman makro hedef karışımı (hedef verisi CC0, formüller MakeHuman human.py'den).
+export const MIN_AGE = 1, MID_AGE = 25, MAX_AGE = 90;
+export const ageFromYears = y => y < MID_AGE ? (y - MIN_AGE) / ((MID_AGE - MIN_AGE) * 2)
+  : (y - MID_AGE) / ((MAX_AGE - MID_AGE) * 2) + 0.5;
+export const yearsFromAge = a => a < 0.5 ? MIN_AGE + (MID_AGE - MIN_AGE) * 2 * a
+  : MID_AGE + (MAX_AGE - MID_AGE) * 2 * (a - 0.5);
+
+export function ageWeights(age) {
+  if (age < 0.5) {
+    const young = Math.max(0, (age - 0.1875) * 3.2);
+    return { baby: Math.max(0, 1 - age * 5.333), child: Math.max(0, Math.min(1, 5.333 * age) - young), young, old: 0 };
+  }
+  const old = Math.max(0, age * 2 - 1);
+  return { baby: 0, child: 0, young: 1 - old, old };
+}
+const triple = (v, a, b, c) => {
+  const hi = Math.max(0, v * 2 - 1), lo = Math.max(0, 1 - v * 2);
+  return { [a]: lo, [b]: 1 - hi - lo, [c]: hi };
+};
+
+export async function loadData(base = 'data/') {
+  const [m, t, idx] = await Promise.all([
+    fetch(base + 'body_mesh.bin').then(r => r.arrayBuffer()),
+    fetch(base + 'targets.bin').then(r => r.arrayBuffer()),
+    fetch(base + 'targets.json').then(r => r.json()),
+  ]);
+  const hl = new DataView(m).getUint32(0, true);
+  const h = JSON.parse(new TextDecoder().decode(new Uint8Array(m, 4, hl)));
+  const b = 4 + hl, o = h.offsets;
+  return {
+    nKept: h.nKept, nBody: h.nBody, nExp: h.nExp, nTri: h.nTri,
+    basePos: new Float32Array(m, b + o.basePos, h.nKept * 3),
+    expPos: new Uint16Array(m, b + o.expPos, h.nExp),
+    expUV: new Float32Array(m, b + o.expUV, h.nExp * 2),
+    tris: new Uint16Array(m, b + o.tris, h.nTri * 3),
+    targets: new Int16Array(t), index: idx,
+  };
+}
+
+export class Body {
+  constructor(data) {
+    this.d = data;
+    this.p = { gender: 0.5, age: ageFromYears(30), muscle: 0.5, weight: 0.5, race: [0, 0, 1] };
+    this.pos = new Float32Array(data.nKept * 3);
+  }
+  weights() {
+    const { gender, age, muscle, weight, race } = this.p;
+    const G = { male: gender, female: 1 - gender }, A = ageWeights(age);
+    const M = triple(muscle, 'minmuscle', 'averagemuscle', 'maxmuscle');
+    const W = triple(weight, 'minweight', 'averageweight', 'maxweight');
+    const R = { african: race[0], asian: race[1], caucasian: race[2] };
+    const out = [];
+    for (const [g, gv] of Object.entries(G)) for (const [a, av] of Object.entries(A)) {
+      const ga = gv * av; if (ga < 1e-4) continue;
+      for (const [r, rv] of Object.entries(R)) if (rv > 1e-4) out.push([`${r}-${g}-${a}`, ga * rv]);
+      for (const [m, mv] of Object.entries(M)) for (const [w, wv] of Object.entries(W)) {
+        const x = ga * mv * wv; if (x > 1e-4) out.push([`universal-${g}-${a}-${m}-${w}`, x]);
+      }
+    }
+    return out;
+  }
+  apply() {
+    const { nKept, basePos, targets, index } = this.d, pos = this.pos;
+    pos.set(basePos);
+    for (const [name, w] of this.weights()) {
+      const e = index[name]; if (!e) continue;
+      const k = w * e.scale, off = e.offset >> 1;
+      for (let i = 0, n = nKept * 3; i < n; i++) pos[i] += k * targets[off + i];
+    }
+    return pos;
+  }
+  years() { return yearsFromAge(this.p.age); }
+}

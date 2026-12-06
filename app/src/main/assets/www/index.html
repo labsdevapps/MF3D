@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Make Human 3D</title>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<style>
+:root{--bg:#1c2128;--card:#262c35;--fg:#e8ecf1;--mut:#8b95a3;--acc:#4f8cff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#panel{position:fixed;left:0;right:0;bottom:0;max-height:42vh;overflow:auto;background:var(--card);border-radius:18px 18px 0 0;padding:6px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px #0008}
+#panel.closed{max-height:44px;overflow:hidden}
+#toggle{display:block;margin:0 auto 6px;width:56px;height:28px;border:0;background:none;color:var(--mut);font-size:20px}
+.row{display:flex;gap:6px;margin:8px 0}.row button{flex:1;padding:9px 2px;border:1px solid #3a424d;background:none;color:var(--fg);border-radius:10px;font-size:13px}
+.row button.on{background:var(--acc);border-color:var(--acc)}
+label{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-top:10px}
+input[type=range]{width:100%;accent-color:var(--acc);margin:4px 0}
+h4{margin:12px 0 0;font-size:12px;letter-spacing:.06em;color:var(--mut);text-transform:uppercase}
+#err{position:fixed;top:0;left:0;right:0;background:#a22;color:#fff;padding:8px;font-size:12px;z-index:9;white-space:pre-wrap}
+#loading{position:fixed;inset:0;display:grid;place-items:center;color:var(--mut)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="loading">Yükleniyor…</div>
+<div id="err" hidden></div>
+<div id="panel">
+  <button id="toggle" aria-label="Paneli aç/kapat">⌄</button>
+  <div class="row" id="sexRow"><button data-k="kiz">Kız / Kadın</button><button data-k="erkek">Erkek</button></div>
+  <div class="row" id="groupRow">
+    <button data-k="bebek">Bebek</button><button data-k="cocuk">Çocuk</button><button data-k="ergen">Ergen</button><button data-k="yetiskin">Yetişkin</button><button data-k="yasli">Yaşlı</button>
+  </div>
+  <label>Yaş <span id="yearsOut"></span></label><input id="age" type="range" min="1" max="90" value="30">
+  <label>Cinsiyet <span>kadın ↔ erkek</span></label><input id="gender" type="range" min="0" max="100" value="50">
+  <label>Kilo</label><input id="weight" type="range" min="0" max="100" value="50">
+  <label>Kas</label><input id="muscle" type="range" min="0" max="100" value="50">
+  <label>Boy ayarı <span id="heightOut">100%</span></label><input id="height" type="range" min="90" max="110" value="100">
+  <h4>Görünüm tipi</h4>
+  <div class="row" id="raceRow"><button data-k="eu">Avrupa</button><button data-k="as">Asya</button><button data-k="af">Afrika</button><button data-k="mix">Karışık</button></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
