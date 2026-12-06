@@ -151,7 +151,7 @@ export class View {
     const cw = this.cw;
     for (let i = 0; i < nBody; i++) {
       const t = (pos[i * 3 + 1] - ymin) / H, ax = Math.abs(pos[i * 3]) / H;
-      cw[i] = ss(0.31, 0.35, t) * (1 - ss(neckT - 0.025, neckT, t)) * (1 - ss(0.215, 0.255, ax));
+      cw[i] = 0; // yer tutucu mavi kaldirildi
     }
     // kaplı bölgede normaller yumuşatılır: anatomik kabartılar ışıkta belli olmasın
     for (let i = 0; i < nKept; i++) {
