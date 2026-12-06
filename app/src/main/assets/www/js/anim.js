@@ -687,23 +687,26 @@ function charleston(t, m) {
   return { P, y: -Math.min(...dr) + 0.01 * m.legLen * (0.5 - 0.5 * Math.cos(a * 2)), rootRot: [0, yaw, 0] };
 }
 
-// halay (3,2 sn): omuz omuza hat; sırayla diz kaldırıp vurma, yan sallanma, omuz titremesi, eller yanda tutuşta
+// halay - DELİLO (3,2 sn, 4/4, 8 vuruş): 4 vuruş öne sağ-sol-sağ adım + sol topuk vuruşu, 4 vuruş geri;
+// küçük parmaklardan tutuşulur, kollar yere paralel, içe-dışa yaylanır; dizler bükük, gövde hafif öne
 function halay(t, m) {
-  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, dr = [];
+  const P = {}, u = t % 1, rig = m.rig, b = u * 8, p = b < 4 ? b : 8 - b, dr = [];
+  const th0 = Math.PI * p, sw = Math.sin(Math.PI * b), dip = 0.5 - 0.5 * Math.cos(TAU * b);
   legsIn(P, 8);
-  const kL = bump(u, 0.12, 0.12), kR = bump(u, 0.62, 0.12), r = kL + kR;
-  dr.push(dleg(P, 'L', 45 * kL, 18 + 52 * kL, m));
-  dr.push(dleg(P, 'R', 45 * kR, 18 + 52 * kR, m));
-  const sw = Math.sin(a * 2);
-  add(P, 'spine05', 0, 0, 4 * sw); add(P, 'spine03', 0, 6 * Math.sin(a * 2 + 1), 0);
-  for (const k of ['L', 'R']) add(P, 'clavicle_' + k, 0, 0, S[k] * 3.5 * Math.sin(a * 10));
-  add(P, 'head', 3 * r, 0, 0);
-  lean(P, 3);
+  for (const k of ['L', 'R']) {
+    const th = th0 + (k === 'R' ? 0 : Math.PI), hs = k === 'L' ? bump(b, 3.75, 0.25) : 0;
+    const f = 18 * Math.sin(th) + 14 * hs;
+    const kn = 14 + 34 * Math.pow(Math.max(0, Math.cos(th - 0.3)), 2) * (1 - hs);
+    dr.push(dleg(P, k, f, kn, m));
+    bend(P, 'foot_' + k, -22 * hs);
+  }
+  const qL = lean(P, 7 + 2 * dip);
+  bend(P, 'neck01', -4); add(P, 'spine03', 0, 3 * sw, 0);
   for (const k of ['L', 'R']) {
     const sx = S[k];
-    armChain(P, k, rig, V3(sx * (0.55 + 0.05 * sw), -0.8 + 0.25 * r, 0.15 + 0.15 * sw), V3(sx * 0.75, -0.55 + 0.2 * r, 0.25 + 0.1 * sw), IDQ);
+    armChain(P, k, rig, V3(sx * 0.85, -0.45, 0.2 + 0.3 * sw), V3(sx * 0.9, -0.15, 0.25 + 0.45 * sw), qL);
   }
-  return { P, y: -Math.min(...dr) + 0.012 * m.legLen * r, x: 0.012 * m.legLen * sw };
+  return { P, y: -Math.min(...dr) - 0.01 * m.legLen * dip, rootRot: [0, 3 * sw, 0] };
 }
 
 export const CATEGORIES = [
@@ -745,7 +748,7 @@ export const CLIPS = [
   { id: 'hiphop', name: 'Hip-hop', cat: 'dans', dur: 1.6, fn: hiphop },
   { id: 'tango', name: 'Tango', cat: 'dans', dur: 4, fn: tango },
   { id: 'charleston', name: 'Çarliston', cat: 'dans', dur: 1.2, fn: charleston },
-  { id: 'halay', name: 'Halay', cat: 'dans', dur: 3.2, fn: halay },
+  { id: 'halay', name: 'Halay (Delilo)', cat: 'dans', dur: 3.2, fn: halay },
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
