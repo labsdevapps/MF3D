@@ -400,12 +400,64 @@ function pull(t, m) {
   return { P, y: -hipDrop(f, ph, m) };
 }
 
+// ---- Kategori 5: ifade ----
+// sevinç (1,2 sn): iki kol V şeklinde havada, yumruklar sıkılı, iki zıplama/döngü, baş yukarıda
+function joy(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, hop = Math.abs(Math.sin(a));
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) legPose(P, k, 12 * hop, -30 * hop);       // havadayken dizler toplanır
+  const qR = lean(P, -6 * hop);
+  bend(P, 'neck01', -8);
+  for (const k of ['L', 'R']) {
+    const sx = S[k];
+    armChain(P, k, rig, V3(sx * (0.5 + 0.1 * Math.sin(a)), 1, 0.1), V3(sx * 0.3, 1, 0.15 + 0.1 * Math.sin(a)), qR);   // kollar V
+    grip(P, k, rig, 0.8);
+  }
+  return { P, y: 0.03 * m.legLen * hop };
+}
+
+// üzüntü (4 sn): omuzlar düşük, gövde öne çökük, baş eğik, kollar gevşek sarkık, yavaş iç çekme
+function sad(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, b = Math.sin(a);
+  legsIn(P, 6);
+  const qR = lean(P, 16 + 2 * b);
+  bend(P, 'neck01', 12 + 2 * b); bend(P, 'head', 8);
+  add(P, 'head', 0, 5 * Math.sin(a * 0.5), 0);                   // yavaşça iki yana
+  for (const k of ['L', 'R'])
+    armChain(P, k, rig, V3(S[k] * 0.08, -1, 0.18), V3(S[k] * 0.05, -0.9, 0.4), qR);   // eller önde gevşek sallanır
+  return { P, y: -0.004 * m.legLen * b };
+}
+
+// düşünme duruşu (4 sn): sağ el çenede, sol kol karnın önünde sağ dirseği taşır, baş hafif yana eğik
+function think(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, b = Math.sin(a), Hd = rig.head, sx = S.R;
+  legsIn(P, 8);
+  legPose(P, 'L', 6, -2);                                         // ağırlık sağ bacakta, sol diz hafif önde
+  const qR = lean(P, 4);
+  const us = Hd['head'].distanceTo(Hd['eye_R']) / 1.16;           // baş ölçüsü
+  const chin = V3(0, Hd['eye_R'].y - 0.85 * us, Hd['eye_R'].z + 0.1 * us);
+  const dirH = V3(-sx * 0.35, 1, 0.15).normalize();                // el yukarı-içe
+  const hl = 0.75 * Hd['wrist_R'].distanceTo(Hd['finger3-3_R']);
+  const wr = chin.clone().sub(dirH.clone().multiplyScalar(hl));
+  const R = reachDirs(rig, 'R', wr, V3(sx * 0.6, -1, -0.1));     // dirsek aşağı-dışa
+  armHand(P, 'R', rig, R.dirU, R.dirF, dirH, V3(-sx * 0.3, 0, 1), qR, 'finger3-3');
+  for (const f of [3, 4, 5]) curl(P, 'R', rig, f, [60, 70, 50]);
+  curl(P, 'R', rig, 2, [20 + 12 * Math.sin(a * 4), 25, 15]);      // işaret parmağı yanağa hafifçe vurur
+  const elbow = Hd['upperarm01_R'].clone().add(R.dirU.clone().normalize().multiplyScalar(Hd['upperarm01_R'].distanceTo(Hd['lowerarm01_R'])));
+  const LT = elbow.clone().add(V3(0.1, -0.35, 0));                 // sol el sağ dirseğin altında
+  const Lr = reachDirs(rig, 'L', LT, V3(0.3, -1, 0.1));
+  armHand(P, 'L', rig, Lr.dirU, Lr.dirF, V3(-0.9, 0.1, 0.3), V3(0, 1, 0), qR);
+  add(P, 'head', 0, -6, 0); add(P, 'head', 0, 0, -6);              // baş hafif yana-aşağı
+  bend(P, 'neck01', 3 * b);
+  return { P, y: -0.002 * m.legLen * b };
+}
+
 export const CATEGORIES = [
   { id: 'temel', name: '1. Temel hareketler' },
   { id: 'durus', name: '2. Duruşlar' },
   { id: 'elkol', name: '3. El ve kol' },
   { id: 'govde', name: '4. Gövde ve nesne' },
-  { id: 'ifade', name: '5. İfade ve aktivite' },
+  { id: 'ifade', name: '5. İfade' },
 ];
 // dur: döngü süresi (sn)
 export const CLIPS = [
@@ -425,6 +477,9 @@ export const CLIPS = [
   { id: 'uzanma_al', name: 'Uzanıp alma', cat: 'govde', dur: 3.6, fn: reachGrab },
   { id: 'itme', name: 'İtme', cat: 'govde', dur: 2.4, fn: push },
   { id: 'cekme', name: 'Çekme', cat: 'govde', dur: 2.4, fn: pull },
+  { id: 'sevinc', name: 'Sevinç', cat: 'ifade', dur: 1.2, fn: joy },
+  { id: 'uzuntu', name: 'Üzüntü', cat: 'ifade', dur: 4, fn: sad },
+  { id: 'dusunme', name: 'Düşünme', cat: 'ifade', dur: 4, fn: think },
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
