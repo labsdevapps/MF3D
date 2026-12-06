@@ -257,9 +257,10 @@ function curl(P, k, rig, f, angs, spread = 0) {
   const nR = H['metacarpal1_' + k].clone().sub(w).cross(H['metacarpal4_' + k].clone().sub(w)).normalize();   // avuç içi normali
   const d = H[nm + '2_' + k].clone().sub(H[nm + '1_' + k]).normalize();
   const ax = nR.clone().cross(d).normalize();                            // kıvırma ekseni (parmak genişliği yönü)
+  const sg = k === 'L' ? -1 : 1;                                         // sol el sağın aynası: kıvırma yönü ters
   angs.forEach((a, j) => {
-    const q = new THREE.Quaternion().setFromAxisAngle(ax, -a * D);
-    if (j === 0 && spread) q.premultiply(new THREE.Quaternion().setFromAxisAngle(nR, spread * D));   // başparmak: kıvrık parmakların yanına yatar
+    const q = new THREE.Quaternion().setFromAxisAngle(ax, -a * sg * D);
+    if (j === 0 && spread) q.premultiply(new THREE.Quaternion().setFromAxisAngle(nR, spread * sg * D));   // başparmak: kıvrık parmakların yanına yatar
     const e = new THREE.Euler().setFromQuaternion(q, 'XYZ');
     P[nm + (j + 1) + '_' + k] = [e.x / D, e.y / D, e.z / D];
   });
@@ -312,6 +313,93 @@ function salute(t, m) {
   return { P, y: -0.002 * m.legLen * b };
 }
 
+// ---- Kategori 4: gövde ve nesne ----
+// Gövde eğimi: toplam derece (+ öne, - arkaya) omurgaya paylaştırılır; kolların dünya yönü için kök dönüşünü döndürür.
+const SPINE_W = [['spine01', 0.15], ['spine02', 0.25], ['spine03', 0.25], ['spine04', 0.2], ['spine05', 0.15]];
+function lean(P, deg) {
+  for (const [n, w] of SPINE_W) bend(P, n, deg * w);
+  return eulerQ([deg, 0, 0]);
+}
+const armLen = (rig, k) => rig.head['upperarm01_' + k].distanceTo(rig.head['lowerarm01_' + k]) + rig.head['lowerarm01_' + k].distanceTo(rig.head['wrist_' + k]);
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+// parmakları avuç içine kapat (g: 0 açık .. 1 tam yumruk); başparmak dokunulmaz
+const grip = (P, k, rig, g) => { for (const f of [2, 3, 4, 5]) curl(P, k, rig, f, [75 * g, 85 * g, 60 * g]); };
+
+// eğilme (3,2 sn): bacaklar hafif bükülü, gövde öne ~75° eğilir, kollar yere doğru sarkar, sonra doğrulur
+function bendOver(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const s = ease01(u / 0.4) - ease01((u - 0.6) / 0.4);
+  const f = 14 * s, ph = -8 * s;
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) legPose(P, k, f, ph);
+  const T = 75 * s, qR = lean(P, T);
+  bend(P, 'neck01', -0.2 * T); bend(P, 'head', -0.1 * T);   // baş tamamen yere dönmez
+  for (const k of ['L', 'R'])
+    armChain(P, k, rig, V3(S[k] * 0.12, -1, 0.05), V3(S[k] * 0.1, -1, 0.1), qR);   // kollar dünyada dik aşağı sarkar
+  return { P, y: -hipDrop(f, ph, m) };
+}
+
+// uzanıp alma (3,6 sn): sağ kol öne-yukarı uzanır, el kapanır (kavrama), nesne göğüs önüne çekilir, bırakılır
+function reachGrab(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, k = 'R', sx = S.R;
+  legsIn(P, 8);
+  const e = (a, b) => ease01((u - a) / (b - a));
+  const wReach = e(0, 0.3) - e(0.45, 0.75) * 1;       // 1: tam uzanmış
+  const wCarry = e(0.45, 0.75) - e(0.8, 1);           // 1: göğüs önünde
+  const g = e(0.3, 0.42) - e(0.82, 0.95);             // kavrama
+  const qR = lean(P, 14 * Math.max(0, wReach) + 4 * Math.max(0, wCarry));
+  armChain(P, 'L', rig, V3(0.15, -1, 0.05), V3(0.1, -1, 0.1), qR);
+  const Lh = armLen(rig, k), S0 = rig.head['upperarm01_' + k];
+  const reachT = S0.clone().add(V3(-sx * 0.02 * Lh, 0.22 * Lh, 0.95 * Lh));
+  const carryT = S0.clone().add(V3(-sx * 0.30 * Lh, -0.30 * Lh, 0.50 * Lh));
+  const restT = S0.clone().add(V3(sx * 0.10 * Lh, -0.98 * Lh, 0.10 * Lh));
+  const tgt = restT.clone().lerp(reachT, Math.max(0, wReach)).lerp(carryT, Math.max(0, wCarry));
+  const { dirU, dirF } = reachDirs(rig, k, tgt, V3(sx * 0.4, -0.8, 0));
+  const H = V3(-sx * 0.2, -1, 0.1).lerp(V3(0, 0.15, 1), Math.max(0, wReach)).lerp(V3(-sx * 0.6, 0.5, 0.7), Math.max(0, wCarry));
+  const N = V3(-sx, 0, 0).lerp(V3(0, -1, 0), Math.max(0, wReach)).lerp(V3(-sx * 0.8, 0.6, 0), Math.max(0, wCarry));
+  armHand(P, k, rig, dirU, dirF, H, N, qR, 'finger3-3');
+  grip(P, k, rig, 0.75 * Math.max(0, g));
+  return { P, y: 0 };
+}
+
+// itme (2,4 sn): iki el önde dirsekten açılır, avuçlar ileri; gövde öne yaslanır, sol bacak önde, sağ bacak arkada
+function push(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const s = ease01(u / 0.45) - ease01((u - 0.6) / 0.4);
+  const fF = 25 * s, phF = -10 * s;
+  legsIn(P, 8);
+  legPose(P, 'L', fF, phF);                                 // ön bacak dizden bükülü
+  legPose(P, 'R', -18 * s, -18 * s);                        // arka bacak düz, geriye gerilir
+  const qR = lean(P, 12 * s);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], Lh = armLen(rig, k), S0 = rig.head['upperarm01_' + k];
+    const bent = S0.clone().add(V3(-sx * 0.12 * Lh, -0.30 * Lh, 0.55 * Lh));
+    const ext = S0.clone().add(V3(-sx * 0.04 * Lh, 0.0, 0.97 * Lh));
+    const { dirU, dirF } = reachDirs(rig, k, bent.lerp(ext, s), V3(sx * 0.4, -0.8, 0));
+    armHand(P, k, rig, dirU, dirF, V3(-sx * 0.1, 1, 0.25), V3(0, 0, k === 'L' ? -1 : 1), qR);   // parmaklar yukarı, avuç ileri
+  }
+  return { P, y: -hipDrop(fF, phF, m) };
+}
+
+// çekme (2,4 sn): iki el önde ipi/nesneyi kavrar, gövde geriye yaslanarak dirsekler bükülür ve çeker, sonra bırakıp uzanır
+function pull(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const s = ease01((u - 0.05) / 0.5) - ease01((u - 0.65) / 0.35);
+  const f = 16 + 6 * s, ph = -10 - 4 * s;
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) legPose(P, k, f, ph);
+  const qR = lean(P, -14 * s);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], Lh = armLen(rig, k), S0 = rig.head['upperarm01_' + k];
+    const ext = S0.clone().add(V3(-sx * 0.08 * Lh, -0.05 * Lh, 0.95 * Lh));
+    const bent = S0.clone().add(V3(-sx * 0.10 * Lh, -0.40 * Lh, 0.40 * Lh));
+    const { dirU, dirF } = reachDirs(rig, k, ext.lerp(bent, s), V3(sx * 0.4, -0.8, 0));
+    armHand(P, k, rig, dirU, dirF, V3(0, 0.1, 1), V3(1, 0, 0), qR);                 // avuçlar birbirine bakar
+    grip(P, k, rig, 0.85);
+  }
+  return { P, y: -hipDrop(f, ph, m) };
+}
+
 export const CATEGORIES = [
   { id: 'temel', name: '1. Temel hareketler' },
   { id: 'durus', name: '2. Duruşlar' },
@@ -333,6 +421,10 @@ export const CLIPS = [
   { id: 'sallama', name: 'El sallama', cat: 'elkol', dur: 1.4, fn: wave },
   { id: 'isaret', name: 'İşaret etme', cat: 'elkol', dur: 4, fn: point },
   { id: 'selam', name: 'Selam', cat: 'elkol', dur: 4, fn: salute },
+  { id: 'egilme', name: 'Eğilme', cat: 'govde', dur: 3.2, fn: bendOver },
+  { id: 'uzanma_al', name: 'Uzanıp alma', cat: 'govde', dur: 3.6, fn: reachGrab },
+  { id: 'itme', name: 'İtme', cat: 'govde', dur: 2.4, fn: push },
+  { id: 'cekme', name: 'Çekme', cat: 'govde', dur: 2.4, fn: pull },
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
