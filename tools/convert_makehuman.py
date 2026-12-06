@@ -50,6 +50,7 @@ def read_mhclo(path):
         if line.startswith('#') or not line.strip(): continue
         p = line.split()
         if p[0] == 'verts': mode = True; continue
+        if p[0] == 'delete_verts': mode = False; continue     # giysinin ssildiği gövde köşeleri (kullanılmıyor); aralık satırı sayı içerir
         if not mode:
             if p[0] in ('x_scale', 'y_scale', 'z_scale'): scale[p[0][0]] = (int(p[1]), int(p[2]), float(p[3]))
         elif not p[0].lstrip('-').isdigit(): continue          # verts'ten sonra gelen anahtar satırları (material vb.)
@@ -63,7 +64,12 @@ import glob as _glob
 HAIR_IDS = set()
 for _f in _glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hair/hair/*/*.mhclo')):
     HAIR_IDS |= {i for r in read_mhclo(_f)[1] for i in r[0]}
-mouth_ids = {i for r in t_rows + g_rows for i in r[0]} | HAIR_IDS | {i for a, b, _ in t_sc.values() for i in (a, b)}
+# giysiler (tools/clothes/<ad>/): her klasör bir .mhclo + .obj + *_diffuse.png
+CLO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'clothes')
+CLOTH_DIRS = sorted(_glob.glob(os.path.join(CLO_DIR, '*')))
+CLOTH_IDS = set()
+for _d in CLOTH_DIRS: CLOTH_IDS |= {i for r in read_mhclo(_glob.glob(os.path.join(_d, '*.mhclo'))[0])[1] for i in r[0]}
+mouth_ids = {i for r in t_rows + g_rows for i in r[0]} | HAIR_IDS | CLOTH_IDS | {i for a, b, _ in t_sc.values() for i in (a, b)}
 extra = sorted(mouth_ids - set(body_set) - set(joint_set))
 
 kept = body_set + joint_set + extra    # saklanan köşeler (gövde + eklem yardımcıları + diş/dil yardımcıları)
@@ -418,3 +424,70 @@ with open(os.path.join(out, 'hair.bin'), 'wb') as fo:
     fo.write(struct.pack('<I', len(hb))); fo.write(hb)
     for b in sec.values(): fo.write(b)
 print('hair.bin', off // 1024, 'KB')
+
+# ---- giysiler -> clothes.bin (saç ile aynı düzen; renkler doku RGB'si, 3 bayt/köşe) ----
+def cloth_meta(name):
+    kind = 'shoes' if 'shoes' in name else 'suit' if 'suit' in name else None
+    gender = 'male' if name.startswith('male_') else 'female' if name.startswith('female_') else 'unisex'
+    return kind, gender
+
+def build_cloth(name, folder):
+    ov, ovt, of = read_obj(os.path.join(folder, name + '.obj'))
+    sc, rows = read_mhclo(os.path.join(folder, name + '.mhclo'))
+    img = Image.open(glob.glob(os.path.join(folder, '*diffuse.png'))[0]).convert('RGBA'); W, H = img.size
+    px = np.array(img)
+    UV = np.array(ovt)
+    Sx = np.array([abs(V[sc[a][0]][k] - V[sc[a][1]][k]) / sc[a][2] for k, a in enumerate('xyz')])
+    def at(u, v): return px[min(H - 1, max(0, int((1 - v) * H))), min(W - 1, max(0, int(u * W)))]
+    keep, tris_ = {}, []
+    for face in of:
+        uu = [UV[c[1]] for c in face]; cen = sum(uu) / len(uu)
+        smp = [cen] + [(u + cen) / 2 for u in uu]
+        if sum(1 for q in smp if at(*q)[3] >= 128) < 2: continue
+        ids = [c[0] for c in face]
+        for i in ids: keep.setdefault(i, len(keep))
+        for i in range(1, len(ids) - 1):
+            a, b, c = keep[ids[0]], keep[ids[i]], keep[ids[i + 1]]
+            tris_ += [a, b, c, c, b, a]
+    order = sorted(keep, key=keep.get); col = {}
+    for face in of:
+        for c in face:
+            if c[0] in keep and c[0] not in col: col[c[0]] = [int(x) for x in at(*UV[c[1]])[:3]]
+    base = len(crefs) // 3
+    for i in order:
+        ids, w, o = rows[i]
+        crefs.extend(int(kmap[x]) for x in ids); cwts.extend(w); coffs.extend(float(x) for x in np.array(o) * Sx / SB)
+        ccols.extend(col.get(i, [128, 128, 128]))
+        acc = {}                                  # köşe ağırlığı = 3 referansın (taban köşe) ağırlıklarının karışımı
+        for j in range(3):
+            for wv, bn in full_infl[ids[j]]: acc[bn] = acc.get(bn, 0.0) + w[j] * wv
+        top = sorted(((bn, max(0.0, x)) for bn, x in acc.items()), key=lambda kv: -kv[1])[:4]
+        tot = sum(x for _, x in top) or 1.0
+        q = [min(255, max(0, round(x / tot * 255))) for _, x in top]
+        if q: q[0] += 255 - sum(q)
+        for j in range(4):
+            cskI.append(top[j][0] if j < len(top) else 0); cskW.append(q[j] if j < len(top) else 0)
+    t0 = len(ctris) // 3; ctris.extend(tris_)
+    kind, gender = cloth_meta(name)
+    cvariants.append({'kind': kind, 'gender': gender, 'name': name, 'nV': len(order), 'nTri': len(tris_) // 3, 'vOff': base, 'tOff': t0})
+    print('giysi', name, kind, gender, 'köşe', len(order), 'üçgen', len(tris_) // 3)
+
+cvariants, crefs, cwts, coffs, ctris, ccols = [], [], [], [], [], []
+cskI, cskW = [], []
+full_infl = [[] for _ in range(len(V))]   # tüm taban köşeleri için kemik ağırlıkları (gövde dışı yardımcılar dahil)
+for n, lst in wt.items():
+    for v, w in lst:
+        if w > 0: full_infl[v].append((w, bidx[n]))
+for d in CLOTH_DIRS: build_cloth(os.path.basename(d), d)
+csec = OrderedDict()
+csec['refs'] = pad4(array.array('H', crefs).tobytes()); csec['wts'] = pad4(array.array('f', cwts).tobytes())
+csec['offs'] = pad4(array.array('f', coffs).tobytes()); csec['cols'] = pad4(bytes(ccols)); csec['tris'] = pad4(array.array('I', ctris).tobytes())
+csec['skidx'] = pad4(bytes(cskI)); csec['skwt'] = pad4(bytes(cskW))
+ch = {'variants': cvariants, 'scale': [[kmap[t_sc[a][0]], kmap[t_sc[a][1]], t_sc[a][2]] for a in 'xyz'], 'offsets': {}}
+off = 0
+for k, b in csec.items(): ch['offsets'][k] = off; off += len(b)
+cb = padj(json.dumps(ch).encode())
+with open(os.path.join(out, 'clothes.bin'), 'wb') as fo:
+    fo.write(struct.pack('<I', len(cb))); fo.write(cb)
+    for b in csec.values(): fo.write(b)
+print('clothes.bin', off // 1024, 'KB')

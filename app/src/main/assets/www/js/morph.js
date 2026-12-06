@@ -19,7 +19,7 @@ const triple = (v, a, b, c) => {
 };
 
 export async function loadData(base = 'data/') {
-  const [m, t, idx, skel, skin, mo, ha] = await Promise.all([
+  const [m, t, idx, skel, skin, mo, ha, cb] = await Promise.all([
     fetch(base + 'body_mesh.bin').then(r => r.arrayBuffer()),
     fetch(base + 'targets.bin').then(r => r.arrayBuffer()),
     fetch(base + 'targets.json').then(r => r.json()),
@@ -27,6 +27,7 @@ export async function loadData(base = 'data/') {
     fetch(base + 'skin.bin').then(r => r.arrayBuffer()),
     fetch(base + 'mouth.bin').then(r => r.arrayBuffer()),
     fetch(base + 'hair.bin').then(r => r.arrayBuffer()),
+    fetch(base + 'clothes.bin').then(r => r.arrayBuffer()),
   ]);
   // kaş + kirpik varyantları (hepsi tek dosyada; köşe = gövde yüzeyine 3 referans + ağırlık + ofset)
   const hl = new DataView(ha).getUint32(0, true), hh = JSON.parse(new TextDecoder().decode(new Uint8Array(ha, 4, hl)));
@@ -40,6 +41,12 @@ export async function loadData(base = 'data/') {
     refs: new Uint16Array(mo, mb + mf.refs, mn * 3), wts: new Float32Array(mo, mb + mf.wts, mn * 3),
     offs: new Float32Array(mo, mb + mf.offs, mn * 3), cols: new Uint8Array(mo, mb + mf.cols, mn * 3),
     jaws: new Uint8Array(mo, mb + mf.jaws, mn), tris: new Uint16Array(mo, mb + mf.tris, mh.nTri * 3) };
+  // giysiler (clothes.bin): saç ile aynı düzen, renkler RGB (3 bayt/köşe)
+  const cl = new DataView(cb).getUint32(0, true), cjson = JSON.parse(new TextDecoder().decode(new Uint8Array(cb, 4, cl)));
+  const cbase = 4 + cl, cof = cjson.offsets, cnV = cjson.variants.reduce((a, v) => Math.max(a, v.vOff + v.nV), 0);
+  const clothes = { ...cjson, refs: new Uint16Array(cb, cbase + cof.refs, cnV * 3), wts: new Float32Array(cb, cbase + cof.wts, cnV * 3),
+    offs: new Float32Array(cb, cbase + cof.offs, cnV * 3), cols: new Uint8Array(cb, cbase + cof.cols, cnV * 3), skidx: new Uint8Array(cb, cbase + cof.skidx, cnV * 4), skwt: new Uint8Array(cb, cbase + cof.skwt, cnV * 4),
+    tris: new Uint32Array(cb, cbase + cof.tris, cjson.variants.reduce((a, v) => Math.max(a, (v.tOff + v.nTri) * 3), 0)) };
   const bl = new DataView(m).getUint32(0, true);
   const h = JSON.parse(new TextDecoder().decode(new Uint8Array(m, 4, bl)));
   const b = 4 + bl, o = h.offsets;
@@ -50,7 +57,7 @@ export async function loadData(base = 'data/') {
     expUV: new Float32Array(m, b + o.expUV, h.nExp * 2),
     tris: new Uint16Array(m, b + o.tris, h.nTri * 3),
     targets: new Int16Array(t), index: idx,
-    skel: skel.bones, mouth, hair,
+    skel: skel.bones, mouth, hair, clothes,
     skinIdx: new Uint8Array(skin, 0, h.nBody * 4), skinW: new Uint8Array(skin, h.nBody * 4, h.nBody * 4),
   };
 }

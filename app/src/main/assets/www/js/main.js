@@ -27,6 +27,7 @@ function refresh(fit = false) {
     $('#age').value = Math.round(body.years());
     $('#gender').value = Math.round(body.p.gender * 100);
     mark('#sexRow', body.p.gender < 0.5 ? 'kiz' : 'erkek');
+    fillCloth();
     const y = body.years();
     mark('#groupRow', y < 4 ? 'bebek' : y < 13 ? 'cocuk' : y < 20 ? 'ergen' : y < 60 ? 'yetiskin' : 'yasli');
   });
@@ -36,6 +37,21 @@ function syncInset() {
 }
 function mark(row, key) {
   document.querySelectorAll(row + ' button').forEach(b => b.classList.toggle('on', b.dataset.k === key));
+}
+// Giysi seçicileri: cinsiyet kaydırıcısına göre (erkek / kadın) + unisex giysiler
+const CLOTH_NAMES = { male_casualsuit06: 'Günlük takım 06', male_shoes01: 'Erkek ayakkabı 01' };
+let clothSide = null;
+function fillCloth(force = false) {
+  const side = body.p.gender >= 0.5 ? 'male' : 'female';
+  if (side === clothSide && !force) return;
+  clothSide = side;
+  for (const [kind, id] of [['suit', 'suitSel'], ['shoes', 'shoeSel']]) {
+    const sel = $('#' + id), prev = sel.value;
+    const list = view.d.clothes.variants.filter(v => v.kind === kind && (v.gender === 'unisex' || v.gender === side));
+    sel.innerHTML = '<option value="">Yok</option>' + list.map(v => `<option value="${v.name}">${CLOTH_NAMES[v.name] || v.name}</option>`).join('');
+    const pick = list.some(v => v.name === prev) ? prev : (list[0] ? list[0].name : '');
+    sel.value = pick; view.setCloth(kind, pick || null);
+  }
 }
 function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target.value); refresh(); }); }
 
@@ -99,6 +115,8 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
       refresh();
     };
     $('#faceFocus').onclick = () => view.focusFace();
+    $('#suitSel').onchange = e => view.setCloth('suit', e.target.value || null);
+    $('#shoeSel').onchange = e => view.setCloth('shoes', e.target.value || null);
     setEye('brown');
     // hareket listesi (kategorilere göre)
     const box = $('#animBox'), chosen = new Set();

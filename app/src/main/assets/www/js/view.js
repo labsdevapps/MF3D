@@ -32,12 +32,13 @@ export class View {
     const et = this.et = eyeTemplate(), mo = data.mouth, M0 = this.M0 = data.nExp + 2 * et.n, HB0 = this.HB0 = M0 + mo.n;
     const hv = data.hair.variants, big = k => hv.filter(x => x.kind === k).reduce((a, x) => Math.max(a, x.nV), 0);
     const bigT = k => hv.filter(x => x.kind === k).reduce((a, x) => Math.max(a, x.nTri), 0);
-    this.slot = { brow: HB0, lash: HB0 + big('brow'), hair: HB0 + big('brow') + big('lash') };
-    const NV = this.NV = HB0 + big('brow') + big('lash') + big('hair');
+    const CLV = data.clothes.variants, bigC = k => CLV.filter(x => x.kind === k).reduce((a, x) => Math.max(a, x.nV), 0), bigCT = k => CLV.filter(x => x.kind === k).reduce((a, x) => Math.max(a, x.nTri), 0);
+    this.slot = { brow: HB0, lash: HB0 + big('brow'), hair: HB0 + big('brow') + big('lash'), suit: HB0 + big('brow') + big('lash') + big('hair'), shoes: HB0 + big('brow') + big('lash') + big('hair') + bigC('suit') };
+    const NV = this.NV = HB0 + big('brow') + big('lash') + big('hair') + bigC('suit') + bigC('shoes');
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
-    const ix = new Uint16Array(data.tris.length + 2 * et.idx.length + mo.tris.length + 3 * (bigT('brow') + bigT('lash') + bigT('hair')));
+    const ix = new Uint32Array(data.tris.length + 2 * et.idx.length + mo.tris.length + 3 * (bigT('brow') + bigT('lash') + bigT('hair') + bigCT('suit') + bigCT('shoes')));
     this.idxBase = data.tris.length + 2 * et.idx.length + mo.tris.length;
     ix.set(data.tris);
     for (let s = 0; s < 2; s++) for (let i = 0; i < et.idx.length; i++) ix[data.tris.length + s * et.idx.length + i] = et.idx[i] + data.nExp + s * et.n;
@@ -71,7 +72,7 @@ export class View {
       si[e * 4] = jawB; sw[e * 4] = w; si[e * 4 + 1] = headB; sw[e * 4 + 1] = 1 - w;
       for (let c = 0; c < 3; c++) CA[e * 3 + c] = lin(mo.cols[i * 3 + c]);
     }
-    this.mouthOpen = 0; this.sel = { brow: null, lash: null, hair: null }; this.hairColor = new THREE.Color('#3b2a20'); this.browColor = new THREE.Color('#3b2a20'); this.lashColor = new THREE.Color('#1a1411');
+    this.mouthOpen = 0; this.sel = { brow: null, lash: null, hair: null }; this.selC = { suit: null, shoes: null }; this.hairColor = new THREE.Color('#3b2a20'); this.browColor = new THREE.Color('#3b2a20'); this.lashColor = new THREE.Color('#1a1411');
     this.hn = new Float32Array(NV * 3);
     this.mn = new Float32Array(mo.n * 3);
     g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
@@ -166,7 +167,7 @@ export class View {
       const w = k < nBody ? cw[k] : 0;
       C[e3] = SKIN.r + (CLOTH.r - SKIN.r) * w; C[e3 + 1] = SKIN.g + (CLOTH.g - SKIN.g) * w; C[e3 + 2] = SKIN.b + (CLOTH.b - SKIN.b) * w;
     }
-    this.nnPrev = nn; this.fitEyes(tp); this.fitMouth(tp); this.fitHair(tp);
+    this.nnPrev = nn; this.fitEyes(tp); this.fitMouth(tp); this.fitHair(tp); this.fitCloth(tp);
     this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = this.geo.attributes.color.needsUpdate = true;
     this.top = (ymax - ymin) * heightScale;
     this.rig.fit(tp); this.rebuild(); this.draw();
@@ -218,7 +219,6 @@ export class View {
   setHair(kind, name) {
     this.sel[kind] = name ? this.d.hair.variants.find(x => x.name === name) : null;
     const g = this.geo, H = this.d.hair, d = this.d, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array;
-    const ix = g.index.array; let n = this.idxBase;
     const headB = d.skel.findIndex(b => b.name === 'head');
     for (const k of ['brow', 'lash', 'hair']) {
       const s = this.sel[k]; if (!s) continue;
@@ -240,12 +240,66 @@ export class View {
         for (let q = 0; q < 4; q++) { si[e * 4 + q] = top[q] ? top[q][0] : 0; sw[e * 4 + q] = top[q] ? top[q][1] / tot : 0; }
         C[e * 3] = col.r; C[e * 3 + 1] = col.g; C[e * 3 + 2] = col.b;
       }
-      for (let i = 0; i < s.nTri * 3; i++) ix[n++] = H.tris[s.tOff * 3 + i] + base;
     }
-    this.idxCount = n; g.setDrawRange(0, n);
-    g.index.needsUpdate = g.attributes.skinIndex.needsUpdate = g.attributes.skinWeight.needsUpdate = g.attributes.color.needsUpdate = true;
+    this.writeIndex();
+    g.attributes.skinIndex.needsUpdate = g.attributes.skinWeight.needsUpdate = g.attributes.color.needsUpdate = true;
     if (this.tp.some(x => x)) { this.fitHair(this.tp); this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true; }
     this.draw();
+  }
+  writeIndex() {
+    const g = this.geo, ix = g.index.array, H = this.d.hair, CL = this.d.clothes;
+    let n = this.idxBase;
+    for (const k of ['brow', 'lash', 'hair']) {
+      const s = this.sel[k]; if (!s) continue;
+      for (let i = 0; i < s.nTri * 3; i++) ix[n++] = H.tris[s.tOff * 3 + i] + this.slot[k];
+    }
+    for (const k of ['suit', 'shoes']) {
+      const s = this.selC[k]; if (!s) continue;
+      for (let i = 0; i < s.nTri * 3; i++) ix[n++] = CL.tris[s.tOff * 3 + i] + this.slot[k];
+    }
+    this.idxCount = n; g.setDrawRange(0, n); g.index.needsUpdate = true;
+  }
+  // Giysi (takım / ayakkabı): seçili varyantın köşeleri ve doku renkleri slota yazılır
+  setCloth(kind, name) {
+    this.selC[kind] = name ? this.d.clothes.variants.find(x => x.name === name) : null;
+    const g = this.geo;
+    if (this.selC[kind]) this.writeCloth(kind, this.selC[kind]);
+    this.writeIndex();
+    g.attributes.skinIndex.needsUpdate = g.attributes.skinWeight.needsUpdate = g.attributes.color.needsUpdate = true;
+    if (this.tp.some(x => x)) { this.fitCloth(this.tp); g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; }
+    this.draw();
+  }
+  writeCloth(kind, s) {
+    const CL = this.d.clothes, g = this.geo, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, C = g.attributes.color.array, base = this.slot[kind];
+    const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    for (let i = 0; i < s.nV; i++) {
+      const e = base + i, r0 = (s.vOff + i) * 3, q0 = (s.vOff + i) * 4;
+      for (let q = 0; q < 4; q++) { si[e * 4 + q] = CL.skidx[q0 + q]; sw[e * 4 + q] = CL.skwt[q0 + q] / 255; }
+      for (let c = 0; c < 3; c++) C[e * 3 + c] = lin(CL.cols[r0 + c]);
+    }
+  }
+  fitCloth(tp) {
+    const CL = this.d.clothes, P = this.geo.attributes.position.array, N = this.geo.attributes.normal.array;
+    const S = [0, 1, 2].map(k => { const [a, b, den] = CL.scale[k]; return Math.abs(tp[a * 3 + k] - tp[b * 3 + k]) / den; });
+    for (const k of ['suit', 'shoes']) {
+      const s = this.selC[k]; if (!s) continue;
+      const base = this.slot[k];
+      for (let i = 0; i < s.nV; i++) {
+        const r = (s.vOff + i) * 3, o = (base + i) * 3;
+        for (let c = 0; c < 3; c++) P[o + c] = tp[CL.refs[r] * 3 + c] * CL.wts[r] + tp[CL.refs[r + 1] * 3 + c] * CL.wts[r + 1] + tp[CL.refs[r + 2] * 3 + c] * CL.wts[r + 2] + CL.offs[r + c] * S[c];
+      }
+      // normaller: giysinin kendi üçgenlerinden (gövde normalleri bu köşelerde yok). Üçgenler her yüzey için
+      // ters yönlü bir çift olarak yazılmış; normal için yalnızca çiftin ilk üçgeni kullanılır.
+      N.fill(0, base * 3, (base + s.nV) * 3);
+      for (let t = 0; t < s.nTri; t += 2) {
+        const a = base + CL.tris[(s.tOff + t) * 3], b = base + CL.tris[(s.tOff + t) * 3 + 1], c = base + CL.tris[(s.tOff + t) * 3 + 2];
+        const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2];
+        const vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        for (const q of [a, b, c]) { N[q * 3] += nx; N[q * 3 + 1] += ny; N[q * 3 + 2] += nz; }
+      }
+      for (let i = 0; i < s.nV; i++) { const o = (base + i) * 3, l = Math.hypot(N[o], N[o + 1], N[o + 2]) || 1; N[o] /= l; N[o + 1] /= l; N[o + 2] /= l; }
+    }
   }
   setHairColor(hex) { this.hairColor.set(hex); this.setHair('hair', this.sel.hair && this.sel.hair.name); }
   setBrowColor(hex) { this.browColor.set(hex); this.setHair('brow', this.sel.brow && this.sel.brow.name); }
