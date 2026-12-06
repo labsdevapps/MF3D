@@ -200,7 +200,18 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     const CLOTH_C = { original: '', black: '#2a2a2e', gray: '#8d8f94', red: '#c0392b', pink: '#d96fa0', blue: '#2f6fb5', green: '#3f8f4f', yellow: '#e0b830', brown: '#7a5230' };
     const GENDER_TR = { male: 'erkek', female: 'kadın', unisex: 'herkes' };
     const clothList = kind => data.clothes.variants.filter(v => v.kind === kind).map(v => v.name + ' (' + (GENDER_TR[v.gender] || v.gender) + ': ' + (CLOTH_NAMES[v.name] || v.name) + ')').join(', ');
-    const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || {}).name || 'none';
+    // 18 yas alti karakterlere uygunsuz giysi engeli
+const MINOR_BLOCK = /tube|halter|strapless|straplez|camisole|keyhole|cut_?out|tank|bodice|bikini|swim|lingerie|corset|bra|micro|mini|slip|sheer|lace|backless|plunge|crop/i;
+function minorSafe(o) {
+  if (!(o && Number(o.age) < 18)) return o;
+  const safeOf = kind => { const v = (data.clothes.variants || []).find(x => x.kind === kind && !MINOR_BLOCK.test(x.name)); return v ? v.name : 'none'; };
+  for (const kind of ['suit', 'hat', 'shoes', 'pants']) {
+    if (o[kind] && o[kind] !== 'none' && MINOR_BLOCK.test(o[kind])) o[kind] = safeOf(kind);
+  }
+  if (o.pants === 'none') o.pants = safeOf('pants');
+  return o;
+}
+const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || {}).name || 'none';
     const buildPrompt = wish => {
       const faceEx = {}; for (const [k] of FACE) faceEx[k] = 0;
       const example = { age: 35, gender: 100, weight: 50, muscle: 50, height: 100, race: 'eu', body: 'standard', eye: 'brown', hair: 'short02', hair_color: 'darkbrown', brow_color: 'darkbrown', face: faceEx, suit: firstCloth('suit'), suit_color: 'original', shoes: firstCloth('shoes'), shoes_color: 'black', hat: 'none', hat_color: 'original', pants: firstCloth('pants'), pants_color: 'original', not: '' };
@@ -231,6 +242,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
         'shoes: none veya ' + clothList('shoes'),
         'hat: none veya ' + clothList('hat'),
         'pants: ' + clothList('pants') + ' (alt giysi; ZORUNLU, none yazma)',
+        'Yaşı 18den küçük karakterlere (çocuk, bebek) askılı, straplez, tüp, dekolte, kesik, mayo, bodi gibi uygunsuz giysi seçme; sade ve yaşa uygun giysi seç.',
         '(Erkek karakter için yalnızca erkek ve herkes giysilerini, kadın karakter için yalnızca kadın ve herkes giysilerini seç. Kıyafet belirtilmediyse suit için sade bir günlük takım, shoes için uygun bir ayakkabı seç, hat için none yaz.)',
         'suit_color, shoes_color, hat_color, pants_color: original, black, gray, red, pink, blue, green, yellow, brown',
         'not: kısa Türkçe not (yoksa boş metin)',
@@ -396,7 +408,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
           pants: (clothing('pants') !== 'none' ? clothing('pants') : firstCloth('pants')), pants_color: randomColor(['black', 'gray', 'blue', 'brown', 'green']),
           hat, hat_color: randomColor(['black', 'gray', 'red', 'blue', 'brown'])
         };
-        await applyChar(o, { silent: true });
+        await applyChar(minorSafe(o), { silent: true });
         // Kaş ve kirpik varyasyonlarını da mevcut seçim alanlarına uygula.
         if (brows.length) { const b = randomPick(brows).name; $('#browSel').value = b; view.setHair('brow', b); }
         if (lashes.length) { const l = randomPick(lashes).name; $('#lashSel').value = l; view.setHair('lash', l); }
@@ -425,7 +437,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
         const t = (await pasteTxt()).trim();
         if (!t) throw new Error('Pano boş: yapay zekânın cevabını kopyala');
         if (t.includes('İSTEĞİM:')) throw new Error('Panoda hâlâ hazır metin var: yapay zekânın cevabını kopyala');
-        await applyChar(parseReply(t));
+        await applyChar(minorSafe(parseReply(t)));
       } catch (e) { toast(e.message || String(e)); } finally { btn.disabled = false; }
     };
     mark('#raceRow', 'eu');
