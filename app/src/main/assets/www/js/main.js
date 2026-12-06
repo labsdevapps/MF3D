@@ -1,3 +1,4 @@
+import { analyzePhoto } from './photo.js';
 import { loadData, Body, ageFromYears } from './morph.js';
 import { View } from './view.js';
 import { CATEGORIES, CLIPS } from './anim.js';
@@ -469,7 +470,15 @@ const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || 
       toast('Metin kopyalandı. Yapay zekâda yapıştır, gelen cevabı kopyalayıp buraya dön.');
       if (bridge && bridge.openAi) bridge.openAi(b.dataset.ai); else window.open(AI_URL[b.dataset.ai], '_blank');
     });
-    $('#applyChar').onclick = async () => {
+    $('#photoBtn').onclick = () => $('#photoIn').click();
+$('#photoIn').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const st = $('#photoStatus'); st.textContent = 'Fotoğraf analiz ediliyor...';
+  try { const r = await analyzePhoto(f); await applyChar(r, {}); st.textContent = 'Yüz oranları, göz ve saç rengi fotoğraftan alındı. Yaş, cinsiyet ve kıyafeti kaydırıcılardan ayarlayın.'; }
+  catch (err) { st.textContent = 'Analiz başarısız: ' + err.message; }
+  e.target.value = '';
+};
+$('#applyChar').onclick = async () => {
       const btn = $('#applyChar'); btn.disabled = true;
       try {
         const t = (await pasteTxt()).trim();
