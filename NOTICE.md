@@ -6,3 +6,4 @@ Hareketler bu projede kodla üretilmiştir (MakeHuman hareket verisi kullanılma
 Yüz özellikleri hedefleri (targets/eyes, nose, mouth, chin, cheek, ears, forehead, head, eyebrows): MakeHuman Community, CC0 1.0.
 Diş ve dil (teeth_base, tongue01): MakeHuman Community, CC0 1.0.
 Kaş ve kirpik (eyebrows, eyelashes): MakeHuman Community, CC0 1.0.
+Saç (hair): MakeHuman Community, CC0 1.0.

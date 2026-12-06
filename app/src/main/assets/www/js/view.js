@@ -32,12 +32,12 @@ export class View {
     const et = this.et = eyeTemplate(), mo = data.mouth, M0 = this.M0 = data.nExp + 2 * et.n, HB0 = this.HB0 = M0 + mo.n;
     const hv = data.hair.variants, big = k => hv.filter(x => x.kind === k).reduce((a, x) => Math.max(a, x.nV), 0);
     const bigT = k => hv.filter(x => x.kind === k).reduce((a, x) => Math.max(a, x.nTri), 0);
-    this.slot = { brow: HB0, lash: HB0 + big('brow') };
-    const NV = this.NV = HB0 + big('brow') + big('lash');
+    this.slot = { brow: HB0, lash: HB0 + big('brow'), hair: HB0 + big('brow') + big('lash') };
+    const NV = this.NV = HB0 + big('brow') + big('lash') + big('hair');
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
-    const ix = new Uint16Array(data.tris.length + 2 * et.idx.length + mo.tris.length + 3 * (bigT('brow') + bigT('lash')));
+    const ix = new Uint16Array(data.tris.length + 2 * et.idx.length + mo.tris.length + 3 * (bigT('brow') + bigT('lash') + bigT('hair')));
     this.idxBase = data.tris.length + 2 * et.idx.length + mo.tris.length;
     ix.set(data.tris);
     for (let s = 0; s < 2; s++) for (let i = 0; i < et.idx.length; i++) ix[data.tris.length + s * et.idx.length + i] = et.idx[i] + data.nExp + s * et.n;
@@ -71,7 +71,7 @@ export class View {
       si[e * 4] = jawB; sw[e * 4] = w; si[e * 4 + 1] = headB; sw[e * 4 + 1] = 1 - w;
       for (let c = 0; c < 3; c++) CA[e * 3 + c] = lin(mo.cols[i * 3 + c]);
     }
-    this.mouthOpen = 0; this.sel = { brow: null, lash: null }; this.browColor = new THREE.Color('#3b2a20'); this.lashColor = new THREE.Color('#1a1411');
+    this.mouthOpen = 0; this.sel = { brow: null, lash: null, hair: null }; this.hairColor = new THREE.Color('#3b2a20'); this.browColor = new THREE.Color('#3b2a20'); this.lashColor = new THREE.Color('#1a1411');
     this.hn = new Float32Array(NV * 3);
     this.mn = new Float32Array(mo.n * 3);
     g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
@@ -219,11 +219,18 @@ export class View {
     this.sel[kind] = name ? this.d.hair.variants.find(x => x.name === name) : null;
     const g = this.geo, H = this.d.hair, d = this.d, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array;
     const ix = g.index.array; let n = this.idxBase;
-    for (const k of ['brow', 'lash']) {
+    const headB = d.skel.findIndex(b => b.name === 'head');
+    for (const k of ['brow', 'lash', 'hair']) {
       const s = this.sel[k]; if (!s) continue;
-      const base = this.slot[k], col = k === 'brow' ? this.browColor : this.lashColor, C = g.attributes.color.array;
+      const base = this.slot[k], col = k === 'brow' ? this.browColor : k === 'lash' ? this.lashColor : this.hairColor, C = g.attributes.color.array;
       for (let i = 0; i < s.nV; i++) {
         const e = base + i, acc = new Map();
+        if (k === 'hair') {                                   // saç: tamamen kafa kemiğine, doku tonu köşe renginde
+          const f = H.cols[s.vOff + i] / 128;
+          si[e * 4] = headB; sw[e * 4] = 1; for (let q = 1; q < 4; q++) { si[e * 4 + q] = 0; sw[e * 4 + q] = 0; }
+          C[e * 3] = Math.min(1, col.r * f); C[e * 3 + 1] = Math.min(1, col.g * f); C[e * 3 + 2] = Math.min(1, col.b * f);
+          continue;
+        }
         for (let j = 0; j < 3; j++) {
           const r = H.refs[(s.vOff + i) * 3 + j], w = H.wts[(s.vOff + i) * 3 + j];
           if (r >= d.nBody) continue;
@@ -240,12 +247,13 @@ export class View {
     if (this.tp.some(x => x)) { this.fitHair(this.tp); this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true; }
     this.draw();
   }
+  setHairColor(hex) { this.hairColor.set(hex); this.setHair('hair', this.sel.hair && this.sel.hair.name); }
   setBrowColor(hex) { this.browColor.set(hex); this.setHair('brow', this.sel.brow && this.sel.brow.name); }
   fitHair(tp) {
     const H = this.d.hair, P = this.geo.attributes.position.array, N = this.geo.attributes.normal.array, nn = this.nnPrev;
     if (!nn) return;
     const S = [0, 1, 2].map(k => { const [a, b, den] = H.scale[k]; return Math.abs(tp[a * 3 + k] - tp[b * 3 + k]) / den; });
-    for (const k of ['brow', 'lash']) {
+    for (const k of ['brow', 'lash', 'hair']) {
       const s = this.sel[k]; if (!s) continue;
       for (let i = 0; i < s.nV; i++) {
         const r = (s.vOff + i) * 3, o = (this.slot[k] + i) * 3;

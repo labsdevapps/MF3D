@@ -75,6 +75,14 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     $('#mouth').addEventListener('input', e => { const v = +e.target.value; $('#mouth_o').textContent = v; view.setMouth(v / 100); });
     // kaş + kirpik: biçim seçimi ve kaş rengi
     const hv = data.hair.variants, opts = k => '<option value="">Yok</option>' + hv.filter(x => x.kind === k).map((x, i) => `<option value="${x.name}">${i + 1}</option>`).join('');
+    const hairNames = { afro01: 'Afro', bob01: 'Bob 1', bob02: 'Bob 2', braid01: 'Örgü', long01: 'Uzun', ponytail01: 'At kuyruğu', short01: 'Kısa 1', short02: 'Kısa 2', short03: 'Kısa 3', short04: 'Kısa 4' };
+    faceBox.insertAdjacentHTML('beforeend', `<label>Saç</label><select id="hairSel"><option value="">Yok</option>${hv.filter(x => x.kind === 'hair').map(x => `<option value="${x.name}">${hairNames[x.name] || x.name}</option>`).join('')}</select><label>Saç rengi</label><div class="sw" id="hairRow"></div>`);
+    for (const [name, hex] of [['Siyah', '#1c1613'], ['Koyu kahve', '#3b2a20'], ['Kahve', '#6a4630'], ['Kızıl', '#8a3f1f'], ['Sarı', '#c9a35a'], ['Gri', '#9a9893']]) {
+      const b = document.createElement('button'); b.dataset.k = hex; b.title = name; b.setAttribute('aria-label', name); b.style.background = hex;
+      b.onclick = () => { view.setHairColor(hex); mark('#hairRow', hex); }; $('#hairRow').append(b);
+    }
+    $('#hairSel').onchange = e => view.setHair('hair', e.target.value || null);
+    $('#hairSel').value = 'short02'; mark('#hairRow', '#3b2a20'); view.setHair('hair', 'short02');
     faceBox.insertAdjacentHTML('beforeend', `<label>Kaş biçimi</label><select id="browSel">${opts('brow')}</select><label>Kaş rengi</label><div class="sw" id="browRow"></div><label>Kirpik</label><select id="lashSel">${opts('lash')}</select>`);
     for (const [name, hex] of [['Siyah', '#1c1613'], ['Koyu kahve', '#3b2a20'], ['Kahve', '#5a3d2b'], ['Sarı', '#b08a4a'], ['Gri', '#8a8782']]) {
       const b = document.createElement('button'); b.dataset.k = hex; b.title = name; b.setAttribute('aria-label', name); b.style.background = hex;

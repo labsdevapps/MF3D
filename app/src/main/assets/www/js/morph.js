@@ -32,7 +32,7 @@ export async function loadData(base = 'data/') {
   const hl = new DataView(ha).getUint32(0, true), hh = JSON.parse(new TextDecoder().decode(new Uint8Array(ha, 4, hl)));
   const hb = 4 + hl, hf = hh.offsets, hn = hh.variants.reduce((a, v) => Math.max(a, v.vOff + v.nV), 0);
   const hair = { ...hh, refs: new Uint16Array(ha, hb + hf.refs, hn * 3), wts: new Float32Array(ha, hb + hf.wts, hn * 3),
-    offs: new Float32Array(ha, hb + hf.offs, hn * 3), tris: new Uint32Array(ha, hb + hf.tris, hh.variants.reduce((a, v) => Math.max(a, (v.tOff + v.nTri) * 3), 0)) };
+    offs: new Float32Array(ha, hb + hf.offs, hn * 3), cols: new Uint8Array(ha, hb + hf.cols, hn), tris: new Uint32Array(ha, hb + hf.tris, hh.variants.reduce((a, v) => Math.max(a, (v.tOff + v.nTri) * 3), 0)) };
   // ağız: diş + dil + boşluk (köşe = 3 referans köşe + ağırlık + ofset; bkz. tools/convert_makehuman.py)
   const ml = new DataView(mo).getUint32(0, true), mh = JSON.parse(new TextDecoder().decode(new Uint8Array(mo, 4, ml)));
   const mb = 4 + ml, mf = mh.offsets, mn = mh.nT + mh.nG + mh.nC;

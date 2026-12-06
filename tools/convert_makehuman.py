@@ -59,7 +59,11 @@ def read_mhclo(path):
     return scale, rows
 t_sc, t_rows = read_mhclo(os.path.join(MOUTH, 'teeth_base/teeth_base.mhclo'))
 g_sc, g_rows = read_mhclo(os.path.join(MOUTH, 'tongue01/tongue01.mhclo'))
-mouth_ids = {i for r in t_rows + g_rows for i in r[0]} | {i for a, b, _ in t_sc.values() for i in (a, b)}
+import glob as _glob
+HAIR_IDS = set()
+for _f in _glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hair/hair/*/*.mhclo')):
+    HAIR_IDS |= {i for r in read_mhclo(_f)[1] for i in r[0]}
+mouth_ids = {i for r in t_rows + g_rows for i in r[0]} | HAIR_IDS | {i for a, b, _ in t_sc.values() for i in (a, b)}
 extra = sorted(mouth_ids - set(body_set) - set(joint_set))
 
 kept = body_set + joint_set + extra    # saklanan köşeler (gövde + eklem yardımcıları + diş/dil yardımcıları)
@@ -333,7 +337,7 @@ def project(p):
         if r and (best is None or r[2] < best[0]): best = (r[2], BT[t], r[0], r[1])
     return best[1], best[2], best[3]
 SB = [abs(V[t_sc[a][0]][k] - V[t_sc[a][1]][k]) / t_sc[a][2] for k, a in enumerate('xyz')]   # ofset ölçeği (view.js ile aynı formül)
-variants, hrefs, hwts, hoffs, htris = [], [], [], [], []
+variants, hrefs, hwts, hoffs, htris, hcols = [], [], [], [], [], []
 def build(kind, name, folder, N):
     ov, ovt, of = read_obj(os.path.join(folder, name + '.obj'))
     sc, rows = read_mhclo(os.path.join(folder, name + '.mhclo'))
@@ -364,15 +368,48 @@ def build(kind, name, folder, N):
     for p in pts:
         ids, w, pr = project(np.array(p))
         hrefs.extend(int(kmap[i]) for i in ids); hwts.extend(float(x) for x in w); hoffs.extend(float(x) for x in (np.array(p) - pr) / SB)
-    htris.extend(tris_)
+    hcols.extend([128] * len(pts)); htris.extend(tris_)
     variants.append({'kind': kind, 'name': name, 'nV': len(pts), 'nTri': len(tris_) // 3, 'vOff': base, 'tOff': len(htris) // 3 - len(tris_) // 3})
     print(name, 'köşe', len(pts), 'üçgen', len(tris_) // 3)
+
+def build_hair(name, folder):
+    ov, ovt, of = read_obj(os.path.join(folder, name + '.obj'))
+    sc, rows = read_mhclo(os.path.join(folder, name + '.mhclo'))
+    img = Image.open(glob.glob(os.path.join(folder, '*diffuse.png'))[0]).convert('RGBA'); W, H = img.size
+    px = np.array(img)
+    UV = np.array(ovt)
+    Sx = np.array([abs(V[sc[a][0]][k] - V[sc[a][1]][k]) / sc[a][2] for k, a in enumerate('xyz')])
+    def at(u, v): return px[min(H - 1, max(0, int((1 - v) * H))), min(W - 1, max(0, int(u * W)))]
+    keep, tris_ = {}, []
+    for face in of:
+        uu = [UV[c[1]] for c in face]; cen = sum(uu) / len(uu)
+        smp = [cen] + [(u + cen) / 2 for u in uu]
+        if sum(1 for q in smp if at(*q)[3] >= 128) < 2: continue
+        ids = [c[0] for c in face]
+        for i in ids: keep.setdefault(i, len(keep))
+        for i in range(1, len(ids) - 1):
+            a, b, c = keep[ids[0]], keep[ids[i]], keep[ids[i + 1]]
+            tris_ += [a, b, c, c, b, a]                      # çift yüzlü
+    order = sorted(keep, key=keep.get); col = {}
+    for face in of:
+        for c in face:
+            if c[0] in keep and c[0] not in col: col[c[0]] = at(*UV[c[1]])[:3].astype(float)
+    lum = np.array([col[i].mean() for i in order]); lum = lum / (lum.mean() or 1)
+    base = len(hrefs) // 3
+    for i in order:
+        ids, w, o = rows[i]
+        hrefs.extend(int(kmap[x]) for x in ids); hwts.extend(w); hoffs.extend(float(x) for x in np.array(o) * Sx / SB)
+    hcols.extend(int(min(255, max(0, round(l * 128)))) for l in lum)
+    t0 = len(htris) // 3; htris.extend(tris_)
+    variants.append({'kind': 'hair', 'name': name, 'nV': len(order), 'nTri': len(tris_) // 3, 'vOff': base, 'tOff': t0})
+    print(name, 'köşe', len(order), 'üçgen', len(tris_) // 3)
 import glob
+for d in sorted(glob.glob(os.path.join(HAIR, 'hair/*'))): build_hair(os.path.basename(d), d)
 for d in sorted(glob.glob(os.path.join(HAIR, 'eyebrows/*'))): build('brow', os.path.basename(d), d, 3)
 for d in sorted(glob.glob(os.path.join(HAIR, 'eyelashes/*'))): build('lash', os.path.basename(d), d, 2)
 sec = OrderedDict()
 sec['refs'] = pad4(array.array('H', hrefs).tobytes()); sec['wts'] = pad4(array.array('f', hwts).tobytes())
-sec['offs'] = pad4(array.array('f', hoffs).tobytes()); sec['tris'] = pad4(array.array('I', htris).tobytes())
+sec['offs'] = pad4(array.array('f', hoffs).tobytes()); sec['cols'] = pad4(bytes(hcols)); sec['tris'] = pad4(array.array('I', htris).tobytes())
 hh = {'variants': variants, 'scale': [[kmap[t_sc[a][0]], kmap[t_sc[a][1]], t_sc[a][2]] for a in 'xyz'], 'offsets': {}}
 off = 0
 for k, b in sec.items(): hh['offsets'][k] = off; off += len(b)
