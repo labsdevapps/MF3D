@@ -146,10 +146,10 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
       refresh();
     };
     $('#faceFocus').onclick = () => view.focusFace();
-    $('#suitSel').onchange = e => view.setCloth('suit', e.target.value || null);
+    $('#suitSel').onchange = e => { view.setCloth('suit', e.target.value || null); if (e.target.value) { $('#pantsSel').value = ''; view.setCloth('pants', null); } };
     $('#shoeSel').onchange = e => view.setCloth('shoes', e.target.value || null);
     $('#hatSel').onchange = e => view.setCloth('hat', e.target.value || null);
-    $('#pantsSel').onchange = e => view.setCloth('pants', e.target.value || null);
+    $('#pantsSel').onchange = e => { view.setCloth('pants', e.target.value || null); if (e.target.value) { $('#suitSel').value = ''; view.setCloth('suit', null); } };
     // giysi rengi: orijinal + hazir renkler (secili giysiye uygulanir, giysi degisince renk korunur)
     const CLOTH_COLORS = [['Orijinal', ''], ['Siyah', '#2a2a2e'], ['Gri', '#8d8f94'], ['Kırmızı', '#c0392b'], ['Pembe', '#d96fa0'], ['Mavi', '#2f6fb5'], ['Yeşil', '#3f8f4f'], ['Sarı', '#e0b830'], ['Kahve', '#7a5230']];
     for (const [kind, rowId] of [['suit', 'suitRow'], ['shoes', 'shoeRow'], ['hat', 'hatRow'], ['pants', 'pantsRow']]) {
@@ -203,6 +203,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     // 18 yas alti karakterlere uygunsuz giysi engeli
 const MINOR_BLOCK = /tube|halter|strapless|straplez|camisole|keyhole|cut_?out|tank|bodice|bikini|swim|lingerie|corset|bra|micro|mini|slip|sheer|lace|backless|plunge|crop/i;
 function minorSafe(o) {
+  if (o.suit && o.suit !== 'none') o.pants = 'none';
   if (!o) return o;
   const fem = Number(o.gender) < 50;
   const okG = g => !g || g === 'unisex' || (fem ? g === 'female' : g === 'male');
