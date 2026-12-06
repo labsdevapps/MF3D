@@ -251,6 +251,20 @@ function wave(t, m) {
   return { P, y: 0 };
 }
 
+// parmak kıvırma: f. parmağın üç kemiği avuç içine doğru kapanır (angs: kemik başına derece)
+function curl(P, k, rig, f, angs, spread = 0) {
+  const H = rig.head, w = H['wrist_' + k], nm = 'finger' + f + '-';
+  const nR = H['metacarpal1_' + k].clone().sub(w).cross(H['metacarpal4_' + k].clone().sub(w)).normalize();   // avuç içi normali
+  const d = H[nm + '2_' + k].clone().sub(H[nm + '1_' + k]).normalize();
+  const ax = nR.clone().cross(d).normalize();                            // kıvırma ekseni (parmak genişliği yönü)
+  angs.forEach((a, j) => {
+    const q = new THREE.Quaternion().setFromAxisAngle(ax, -a * D);
+    if (j === 0 && spread) q.premultiply(new THREE.Quaternion().setFromAxisAngle(nR, spread * D));   // başparmak: kıvrık parmakların yanına yatar
+    const e = new THREE.Euler().setFromQuaternion(q, 'XYZ');
+    P[nm + (j + 1) + '_' + k] = [e.x / D, e.y / D, e.z / D];
+  });
+}
+
 // işaret etme: sağ kol öne uzanır, avuç aşağı, parmaklar öne (4 sn, nefes alır)
 function point(t, m) {
   const P = {}, a = t * TAU, b = Math.sin(a);
@@ -259,7 +273,9 @@ function point(t, m) {
   const sx = S.R;
   armHand(P, 'R', m.rig,
     new THREE.Vector3(sx * 0.2, -0.05, 1), new THREE.Vector3(sx * 0.15, -0.05, 1),
-    new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, sx, 0), IDQ);
+    new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, sx, 0), IDQ, 'finger2-3');   // işaret parmağı ucu hedef yöne bakar
+  curl(P, 'R', m.rig, 3, [80, 90, 60]); curl(P, 'R', m.rig, 4, [80, 90, 60]); curl(P, 'R', m.rig, 5, [85, 95, 65]);   // işaret dışındaki parmaklar kıvrık
+  curl(P, 'R', m.rig, 1, [0, 10, 10], 60);                               // başparmak kıvrık parmakların yanında
   add(P, 'spine03', 0.8 * b);
   return { P, y: -0.002 * m.legLen * b };
 }
