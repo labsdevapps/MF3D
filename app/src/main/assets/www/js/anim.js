@@ -1441,9 +1441,112 @@ export const CATEGORIES = [
   { id: 'gecis', name: '11. Geçiş ve dönüş' },
 ];
 // dur: döngü süresi (sn)
+// ---- Sosyal etkileşim hareketleri (tek karakter; karşıdaki kişi kameranın önünde varsayılır) ----
+// k koluyla, omuza göre kol boyu katı olarak verilen (yana, yukarı, öne) bilek hedefine uzanır. Yana: sx yönü dışarıdır.
+function reachTo(P, rig, k, qR, S0, off, bendDir, H, N, aim) {
+  const Lh = armLen(rig, k), tgt = S0.clone().add(V3(off[0] * Lh, off[1] * Lh, off[2] * Lh));
+  const R = reachDirs(rig, k, tgt, bendDir);
+  armHand(P, k, rig, R.dirU, R.dirF, H, N, qR, aim);
+}
+const socialBase = (P, m, ln, smile, u, env) => {
+  standLegs(P, m); torso(P, 3 + ln * env, 0, 0);
+  face(P, m.rig, { smile: smile * env, lid: blink(u, 2) });
+  return spineQ(P);
+};
+const handR = (rig, sx, P) => fk(rig, P, ['upperarm01_R'])[0];
+
+// el sıkışma (4 sn): sağ el öne uzanır, 3 kez sallanır, geri iner
+function handshake(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, sx = S.R;
+  const e = ease01(u / 0.25) - ease01((u - 0.75) / 0.25);
+  const qR = socialBase(P, m, 2, 0.45, u, e);
+  const sh = e * Math.sin(TAU * 3 * Math.min(1, Math.max(0, (u - 0.28) / 0.44))) * (u > 0.28 && u < 0.72 ? 1 : 0);
+  const S0 = handR(rig, sx, P);
+  const H = V3(0, 0.12, 1), Nn = V3(-sx, 0, 0);
+  const rest = V3(sx * 0.10, -0.98, 0.10), hold = V3(-sx * 0.12, -0.50 + 0.07 * sh, 0.86);
+  const o = rest.clone().lerp(hold, e);
+  reachTo(P, rig, 'R', qR, S0, [o.x, o.y, o.z], V3(sx * 0.3, -1, -0.1), V3(0, 0, 1).lerp(H, e), V3(-sx, 0, 0).lerp(Nn, e), 'finger3-3');
+  armChain(P, 'L', rig, HANG(S.L).U, HANG(S.L).F, qR);
+  return { P, y: groundY(P, 0, rig) };
+}
+
+// high five (2,4 sn): sağ el baş hizasına kalkar, öne çarpar, iner
+function highFive(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, sx = S.R;
+  const e = ease01(u / 0.3) - ease01((u - 0.72) / 0.28);
+  const hit = Math.exp(-Math.pow((u - 0.42) / 0.05, 2));
+  const qR = socialBase(P, m, 3, 0.6, u, e);
+  const S0 = handR(rig, sx, P);
+  const rest = V3(sx * 0.10, -0.98, 0.10), up = V3(-sx * 0.05, 0.36 + 0.04 * hit, 0.55 + 0.20 * hit);
+  const o = rest.clone().lerp(up, e);
+  reachTo(P, rig, 'R', qR, S0, [o.x, o.y, o.z], V3(sx * 0.6, -1, -0.2), V3(0, 1, 0.1), V3(0, 0.1, 1), 'finger3-3');
+  armChain(P, 'L', rig, HANG(S.L).U, HANG(S.L).F, qR);
+  add(P, 'head', -2 * e, 0, 0);
+  return { P, y: groundY(P, 0, rig) };
+}
+
+// kucak açma (4 sn): iki kol yana-öne açılır, bir süre bekler, kapanır
+function openArms(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const e = ease01(u / 0.3) - ease01((u - 0.78) / 0.22);
+  const br = Math.sin(TAU * 2 * u) * e;
+  const qR = socialBase(P, m, 3, 0.7, u, e);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], S0 = fk(rig, P, ['upperarm01_' + k])[0];
+    const rest = V3(sx * 0.10, -0.98, 0.10), open = V3(sx * 0.95, -0.12 + 0.02 * br, 0.50);
+    const o = rest.clone().lerp(open, e);
+    reachTo(P, rig, k, qR, S0, [o.x, o.y, o.z], V3(sx * 0.2, -1, -0.3), V3(sx * 0.4, 0.2, 1).lerp(V3(-sx * 0.1, -1, 0.1), 1 - e), handN(k, V3(-sx * 0.3, 0, 1).lerp(V3(-sx, -0.6, 0), 1 - e)), 'finger3-3');
+  }
+  add(P, 'head', -3 * e, 0, 0);
+  return { P, y: groundY(P, 0, rig) };
+}
+
+// öpücük gönderme (3,2 sn): el dudaklara, sonra öne-yukarı savrulur
+function blowKiss(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, sx = S.R;
+  const toLip = ease01(u / 0.22) - ease01((u - 0.30) / 0.14);
+  const thr = ease01((u - 0.34) / 0.16) - ease01((u - 0.72) / 0.24);
+  const e = Math.max(toLip, thr);
+  const qR = socialBase(P, m, 1, 0.5, u, e);
+  const S0 = handR(rig, sx, P);
+  const rest = V3(sx * 0.10, -0.98, 0.10);
+  const lip = V3(-sx * 0.22, 0.02, 0.30), out = V3(-sx * 0.30, 0.30, 0.85);
+  const o = rest.clone().lerp(lip, toLip).lerp(out, thr);
+  const H = V3(-sx * 0.5, 0.8, -0.2).lerp(V3(0, 0.3, 1), thr);
+  reachTo(P, rig, 'R', qR, S0, [o.x, o.y, o.z], V3(sx * 0.5, -1, -0.2), H, V3(-sx * 0.4, 0.3, -0.8).lerp(V3(0, 0.8, 0.4), thr), 'finger3-3');
+  add(P, 'head', 3 * (toLip + thr), 4 * thr, 3 * thr);
+  armChain(P, 'L', rig, HANG(S.L).U, HANG(S.L).F, qR);
+  return { P, y: groundY(P, 0, rig) };
+}
+
+// kalp işareti (4 sn): iki el göğüs önünde, parmak uçları ve başparmaklar birleşir
+function heartSign(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const e = ease01(u / 0.25) - ease01((u - 0.78) / 0.22);
+  const pulse = 1 + 0.04 * Math.sin(TAU * 3 * u) * e;
+  const qR = socialBase(P, m, 1, 0.6, u, e);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], S0 = fk(rig, P, ['upperarm01_' + k])[0];
+    const rest = V3(sx * 0.10, -0.98, 0.10), up = V3(-sx * 0.20 * pulse, -0.15, 0.62);
+    const o = rest.clone().lerp(up, e);
+    reachTo(P, rig, k, qR, S0, [o.x, o.y, o.z], V3(sx * 0.5, -1, -0.2), V3(-sx * 0.6, 0.8, 0.15).lerp(V3(sx * 0.1, -1, 0.1), 1 - e), handN(k, V3(-sx * 0.5, 0, -0.8).lerp(V3(-sx, -0.6, 0), 1 - e)), 'finger3-3');
+  }
+  return { P, y: groundY(P, 0, rig) };
+}
+
+// kol bükük yürüme (1,1 sn): sol kol dirsekten bükülü ve öne açık (kol kola girmek için); sağ kol normal sallanır
+function walkArmCrook(t, m) {
+  const r = walk(t, m), P = r.P, rig = m.rig, qR = spineQ(P);
+  const sx = S.L, S0 = fk(rig, P, ['upperarm01_L'])[0];
+  reachTo(P, rig, 'L', qR, S0, [sx * 0.42, -0.50, 0.55], V3(sx * 0.5, -1, -0.2), V3(-sx * 0.2, -0.4, 1), handN('L', V3(-sx, 0.3, 0)), 'finger3-3');
+  for (const f of [2, 3, 4, 5]) curl(P, 'L', rig, f, [25, 35, 25]);
+  return r;
+}
+
 export const CLIPS = [
   { id: 'bekleme', name: 'Bekleme', cat: 'temel', dur: 4, fn: idle },
   { id: 'yurume', name: 'Yürüme', cat: 'temel', dur: 1.1, fn: walk },
+  { id: 'yurume_kol', name: 'Yürüme (kol bükük, kol kola için)', cat: 'temel', dur: 1.1, fn: walkArmCrook },
   { id: 'kosma', name: 'Koşma', cat: 'temel', dur: 0.62, fn: run },
   { id: 'zipla', name: 'Zıplama', cat: 'temel', dur: 1.2, fn: jump },
   { id: 'emekle', name: 'Emekleme', cat: 'temel', dur: 1.4, fn: crawl },
@@ -1452,6 +1555,7 @@ export const CLIPS = [
   { id: 'uzanma', name: 'Uzanma', cat: 'durus', dur: 4, fn: lie },
   { id: 'alkis', name: 'Alkış', cat: 'elkol', dur: 1.6, fn: clap },
   { id: 'sallama', name: 'El sallama', cat: 'elkol', dur: 1.4, fn: wave },
+  { id: 'kalp', name: 'Kalp işareti', cat: 'elkol', dur: 4, fn: heartSign },
   { id: 'isaret', name: 'İşaret etme', cat: 'elkol', dur: 4, fn: point },
   { id: 'selam', name: 'Selam', cat: 'elkol', dur: 4, fn: salute },
   { id: 'egilme', name: 'Eğilme', cat: 'govde', dur: 3.2, fn: bendOver },
@@ -1491,6 +1595,10 @@ export const CLIPS = [
   { id: 'bassalla', name: 'Baş sallama (Evet / Hayır)', cat: 'gunluk', dur: 4, fn: nodHead },
   { id: 'omuz', name: 'Omuz silkme', cat: 'gunluk', dur: 2.4, fn: shrug },
   { id: 'saat', name: 'Saat bakma / Esneme', cat: 'gunluk', dur: 5, fn: watchYawn },
+  { id: 'elsikis', name: 'El uzatma / El sıkışma', cat: 'gunluk', dur: 4, fn: handshake },
+  { id: 'highfive', name: 'High five', cat: 'gunluk', dur: 2.4, fn: highFive },
+  { id: 'kucak', name: 'Kucak açma', cat: 'gunluk', dur: 4, fn: openArms },
+  { id: 'opucuk', name: 'Öpücük gönderme', cat: 'gunluk', dur: 3.2, fn: blowKiss },
   { id: 'isinma', name: 'Esneme / Isınma', cat: 'spor', dur: 7, fn: warmup },
   { id: 'sinav', name: 'Şınav', cat: 'spor', dur: 3.2, fn: pushup },
   { id: 'mekik', name: 'Mekik', cat: 'spor', dur: 4.4, fn: situp },
