@@ -194,7 +194,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
         toast(await saveGLB(buf, name) + (ids.length ? ` (${ids.length} hareket)` : ' (hareketsiz)'));
       } catch (e) { err(e); } finally { btn.disabled = false; }
     };
-    $('#toggle').onclick = () => { $('#panel').classList.toggle('closed'); syncInset(); };
+    /* panel yüksekliği ve sekmeler: js/ui.js */
     addEventListener('resize', syncInset);
     // ---- Yazıyla karakter: hazır metin -> Claude/ChatGPT/Gemini -> JSON cevap -> uygulama ----
     const HAIR_C = { black: '#1c1613', darkbrown: '#3b2a20', brown: '#6a4630', red: '#8a3f1f', blond: '#c9a35a', gray: '#9a9893' };

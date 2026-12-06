@@ -10,9 +10,8 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif;overflow:hidden}
 #c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#panel{position:fixed;left:0;right:0;bottom:0;max-height:42vh;overflow:auto;background:var(--card);border-radius:18px 18px 0 0;padding:6px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px #0008}
-#panel.closed{max-height:44px;overflow:hidden}
-#toggle{display:block;margin:0 auto 6px;width:56px;height:28px;border:0;background:none;color:var(--mut);font-size:20px}
+#panel{position:fixed;left:0;right:0;bottom:0;height:var(--ph,42vh);max-height:88vh;overflow:auto;overscroll-behavior:contain;background:var(--card);border-radius:18px 18px 0 0;padding:0 14px;box-shadow:0 -6px 24px #0008;transition:height .18s ease}
+#panel.drag{transition:none}
 .row{display:flex;gap:6px;margin:8px 0}.row button{flex:1;padding:9px 2px;border:1px solid #3a424d;background:none;color:var(--fg);border-radius:10px;font-size:13px}
 .row button.on{background:var(--acc);border-color:var(--acc)}
 label{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-top:10px}
@@ -43,6 +42,34 @@ textarea{width:100%;margin:6px 0;padding:10px;border-radius:8px;border:1px solid
 .seg{display:flex;gap:4px;margin:0 0 6px;padding:3px;background:#1c2128;border:1px solid #3a424d;border-radius:12px}
 .seg button{flex:1;padding:7px 0;border:0;border-radius:9px;background:none;color:var(--mut);font-size:13px;transition:background .15s,color .15s}
 .seg button.on{background:var(--acc);color:#fff;box-shadow:0 1px 6px #0006}
+#head{position:sticky;top:0;z-index:3;background:var(--card);margin:0 -14px;padding:0 14px 8px;border-radius:18px 18px 0 0}
+#grip{display:block;width:100%;height:26px;border:0;background:none;padding:0;touch-action:none}
+#grip::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:#4a5360;margin:10px auto 0}
+#tabs{display:flex;gap:4px;padding:3px;background:#1c2128;border:1px solid #3a424d;border-radius:12px}
+#tabs button{flex:1;padding:8px 0;border:0;border-radius:9px;background:none;color:var(--mut);font-size:13px;transition:background .15s,color .15s}
+#tabs button.on{background:var(--acc);color:#fff;box-shadow:0 1px 6px #0006}
+.pane{display:none;padding-bottom:12px}
+.pane.on{display:block}
+#foot{position:sticky;bottom:0;z-index:3;background:var(--card);margin:0 -14px;padding:8px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #323a45}
+#foot #export{margin:0}
+#panel.peek #foot,#panel.peek .pane{display:none}
+#cam{position:fixed;right:12px;top:64px;display:flex;flex-direction:column;gap:8px;z-index:5}
+#cam button{width:44px;height:44px;border-radius:50%;border:1px solid #3a424d;background:#262c35cc;color:var(--fg);font-size:20px;padding:0;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#cam button:active{background:var(--acc)}
+select.chipped{display:none}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;padding:8px 14px;border:1px solid #3a424d;background:none;color:var(--fg);border-radius:999px;font-size:13px;white-space:nowrap}
+.chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.swName{color:var(--mut);font-size:12px;margin:2px 0 6px}
+#faceBox label span{cursor:pointer}
+#faceBox label span.nz{color:var(--acc)}
+.quick{display:flex;gap:6px;align-items:center;margin:8px 0}
+.quick button{padding:8px 10px;border:1px solid #3a424d;background:none;color:var(--fg);border-radius:10px;font-size:13px}
+.quick span{margin-left:auto;color:var(--mut);font-size:12px}
+.anim button::before{content:"\25B6  ";font-size:11px;opacity:.7}
+.anim button.on::before{content:"\25A0  "}
+.anim button[data-id=""]::before{content:""}
 </style>
 </head>
 <body>
@@ -50,45 +77,62 @@ textarea{width:100%;margin:6px 0;padding:10px;border-radius:8px;border:1px solid
 <div id="loading">Yükleniyor…</div>
 <div id="err" hidden></div>
 <div id="panel">
-  <button id="toggle" aria-label="Paneli aç/kapat">⌄</button>
-  <h4>İstediğim karakter</h4>
-  <textarea id="wish" rows="3" placeholder="Örn: 35 yaşında, kilolu, mavi gözlü, kıvırcık saçlı bir kadın. Siyah takım elbise giysin."></textarea>
-  
-  <div class="hint">Yaş, cinsiyet, kilo, boy, göz ve saç rengi, saç modeli, yüz özellikleri ve giysiyi yazabilirsin. Yazmadıkların rastgele seçilir.</div>
-  <button id="applyChar">✨ Yazdığımdan karakteri oluştur</button>
-  <button type="button" id="photoBtn">📷 Fotoğraftan yüz oranı al</button>
-<input type="file" id="photoIn" accept="image/*" hidden>
-<div class="seg" id="sexRow"><button type="button" data-k="kiz">♀ Kadın</button><button type="button" data-k="erkek">♂ Erkek</button></div>
-<div class="hint" id="photoStatus">Önce cinsiyeti seç, sonra fotoğrafı yükle.</div>
+  <div id="head">
+    <button type="button" id="grip" aria-label="Paneli sürükle veya dokun"></button>
+    <nav id="tabs"><button type="button" data-t="char" class="on">Karakter</button><button type="button" data-t="face">Yüz &amp; Saç</button><button type="button" data-t="cloth">Kıyafet</button><button type="button" data-t="move">Hareket</button></nav>
+  </div>
 
-  <button id="randomChar">✦ Güzel rastgele karakter oluştur</button>
-  <label>Yaş <span id="yearsOut"></span></label><input id="age" type="range" min="1" max="90" value="30">
-  <label>Cinsiyet <span>kadın ↔ erkek</span></label><input id="gender" type="range" min="0" max="100" value="50">
-  <label>Kilo</label><input id="weight" type="range" min="0" max="100" value="50">
-  <label>Kas</label><input id="muscle" type="range" min="0" max="100" value="50">
-  <label>Boy ayarı <span id="heightOut">100%</span></label><input id="height" type="range" min="90" max="110" value="100">
-  <h4>Görünüm tipi</h4>
-  <div class="row" id="raceRow"><button data-k="eu">Avrupa</button><button data-k="as">Asya</button><button data-k="af">Afrika</button><button data-k="mix">Karışık</button></div>
-  <label>Vücut</label><select id="bodySel"></select>
-  <label>Ten</label><select id="skinSel"></select>
-  <h4>Yüz özellikleri</h4>
-  <label>Göz rengi <span id="eyeName"></span></label>
-  <div class="sw" id="eyeRow"></div>
-  <div id="faceBox"></div>
-  <button id="faceFocus" style="width:100%;margin:10px 0 2px;padding:10px;border:1px solid #3a424d;background:none;color:var(--fg);border-radius:10px;font-size:13px">Yüze odaklan</button>
-  <button id="faceReset">Yüzü sıfırla</button>
-  <h4>Kıyafet</h4>
-  <label>Takım</label><select id="suitSel"></select><div class="sw" id="suitRow"></div>
-  <label>Ayakkabı</label><select id="shoeSel"></select><div class="sw" id="shoeRow"></div>
-  <label>Şapka</label><select id="hatSel"></select><div class="sw" id="hatRow"></div>
-  <label>Alt (pantolon/şort)</label><select id="pantsSel"></select><div class="sw" id="pantsRow"></div>
-  <h4>Hareket</h4>
-  <div class="hint">Önizlemek için adına dokun. Sağdaki kutu işaretliyse GLB dosyasına yazılır.</div>
-  <div id="animBox"></div>
-  <button id="export">GLB olarak kaydet</button>
+  <section class="pane on" data-pane="char">
+    <h4>İstediğim karakter</h4>
+    <textarea id="wish" rows="3" placeholder="Örn: 35 yaşında, kilolu, mavi gözlü, kıvırcık saçlı bir kadın. Siyah takım elbise giysin."></textarea>
+    <div class="hint">Yaş, cinsiyet, kilo, boy, göz ve saç rengi, saç modeli, yüz özellikleri ve giysiyi yazabilirsin. Yazmadıkların rastgele seçilir.</div>
+    <button id="applyChar">✨ Yazdığımdan karakteri oluştur</button>
+    <button type="button" id="photoBtn">📷 Fotoğraftan yüz oranı al</button>
+    <input type="file" id="photoIn" accept="image/*" hidden>
+    <div class="seg" id="sexRow"><button type="button" data-k="kiz">♀ Kadın</button><button type="button" data-k="erkek">♂ Erkek</button></div>
+    <div class="hint" id="photoStatus">Önce cinsiyeti seç, sonra fotoğrafı yükle.</div>
+    <button id="randomChar">✦ Güzel rastgele karakter oluştur</button>
+    <label>Yaş <span id="yearsOut"></span></label><input id="age" type="range" min="1" max="90" value="30">
+    <label>Cinsiyet <span>kadın ↔ erkek</span></label><input id="gender" type="range" min="0" max="100" value="50">
+    <label>Kilo</label><input id="weight" type="range" min="0" max="100" value="50">
+    <label>Kas</label><input id="muscle" type="range" min="0" max="100" value="50">
+    <label>Boy ayarı <span id="heightOut">100%</span></label><input id="height" type="range" min="90" max="110" value="100">
+    <h4>Görünüm tipi</h4>
+    <div class="row" id="raceRow"><button data-k="eu">Avrupa</button><button data-k="as">Asya</button><button data-k="af">Afrika</button><button data-k="mix">Karışık</button></div>
+    <label>Vücut</label><select id="bodySel"></select>
+    <label>Ten</label><select id="skinSel"></select>
+  </section>
+
+  <section class="pane" data-pane="face">
+    <h4>Yüz özellikleri</h4>
+    <div class="hint">Bir değere dokunursan o ayar sıfırlanır.</div>
+    <label>Göz rengi <span id="eyeName"></span></label>
+    <div class="sw" id="eyeRow"></div>
+    <div id="faceBox"></div>
+    <button id="faceReset">Yüzü sıfırla</button>
+  </section>
+
+  <section class="pane" data-pane="cloth">
+    <h4>Kıyafet</h4>
+    <label>Takım</label><select id="suitSel"></select><div class="sw" id="suitRow"></div>
+    <label>Ayakkabı</label><select id="shoeSel"></select><div class="sw" id="shoeRow"></div>
+    <label>Şapka</label><select id="hatSel"></select><div class="sw" id="hatRow"></div>
+    <label>Alt (pantolon/şort)</label><select id="pantsSel"></select><div class="sw" id="pantsRow"></div>
+  </section>
+
+  <section class="pane" data-pane="move">
+    <h4>Hareket</h4>
+    <div class="hint">Önizlemek için adına dokun. Sağdaki kutu işaretliyse GLB dosyasına yazılır.</div>
+    <div class="quick"><button type="button" id="animAll">Hepsini seç</button><button type="button" id="animNone">Hiçbirini seçme</button><span id="animCount">0 hareket seçili</span></div>
+    <div id="animBox"></div>
+  </section>
+
+  <div id="foot"><button id="export">GLB olarak kaydet</button></div>
 </div>
+<div id="cam"><button type="button" id="faceFocus" aria-label="Yüze odaklan" title="Yüze odaklan">◎</button><button type="button" id="camReset" aria-label="Kamerayı sıfırla" title="Kamerayı sıfırla">⟲</button></div>
 <div id="toast" hidden></div>
 <script src="lib/mediapipe/vision_iife.js"></script>
 <script type="module" src="js/main.js"></script>
+<script type="module" src="js/ui.js"></script>
 </body>
 </html>
