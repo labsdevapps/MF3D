@@ -230,6 +230,16 @@ function pickRaceWeighted() {
   for (const [name, w] of RACE_WEIGHTS) { if ((r -= w) < 0) return name; }
   return 'as';
 }
+// Yuz ozelliklerinde dogal cesitlilik (milliyete gore degil, sinirli rastgele kayma)
+function faceVary(f) {
+  const out = {};
+  for (const [k] of FACE) {
+    const base = Number((f && f[k]) || 0);
+    const v = base + (Math.random() * 2 - 1) * 0.25;
+    out[k] = Math.max(-1, Math.min(1, +v.toFixed(3)));
+  }
+  return out;
+}
 const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || {}).name || 'none';
     const buildPrompt = wish => {
       const faceEx = {}; for (const [k] of FACE) faceEx[k] = 0;
@@ -422,7 +432,7 @@ const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || 
           body: base.ageMin >= 18 && base.ageMax <= 60 && base.muscle > 68 && Math.random() < 0.55 ? 'muscle' : 'standard',
           eye: randomColor(Object.keys(EYE_COLORS)), hair,
           hair_color: hairColor, brow_color: hairColor === 'red' ? 'brown' : hairColor,
-          face, suit: clothing('suit'), suit_color: randomColor(['black', 'gray', 'red', 'pink', 'blue', 'green', 'brown']),
+          face: faceVary(face), suit: clothing('suit'), suit_color: randomColor(['black', 'gray', 'red', 'pink', 'blue', 'green', 'brown']),
           shoes: clothing('shoes'), shoes_color: randomColor(['black', 'gray', 'brown']),
           pants: (clothing('pants') !== 'none' ? clothing('pants') : firstCloth('pants')), pants_color: randomColor(['black', 'gray', 'blue', 'brown', 'green']),
           hat, hat_color: randomColor(['black', 'gray', 'red', 'blue', 'brown'])
