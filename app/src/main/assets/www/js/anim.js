@@ -1761,6 +1761,65 @@ function pairMassage(u, A, B) {
   }
 }
 
+// ---- Kategori 13 (devam): gelin kucağı ----
+// Bedene tam yönelim (yatış) desteği: orient(q) ile kök dönüşü bir quaternion olur
+Body.prototype.orient = function (q) { this.q.copy(q); this.qi.copy(q).invert(); this.full = true; };
+{
+  const _place = Body.prototype.place, _out = Body.prototype.out;
+  Body.prototype.place = function (a, b, c) { this.full = false; return _place.call(this, a, b, c); };
+  Body.prototype.out = function () {
+    const o = _out.call(this);
+    if (this.full) { const e = new THREE.Euler().setFromQuaternion(this.q, 'XYZ'); o.rootRot = [e.x / D, e.y / D, e.z / D]; }
+    return o;
+  };
+}
+// kök dünya yüksekliğini (Yw) doğrudan ayarlar
+const setRootY = (b, Yw) => { b.y = Yw - b.rig.rootPos.y - b.dy; };
+
+// gelin kucağı (6 sn): yüz yüze; erkek eğilip sol kolunu sırtının, sağ kolunu dizlerinin altına alır, kadını kucaklayıp kaldırır;
+// kadın yatay uzanır, sağ kolu erkeğin boynuna dolanır, sol eli karnında; bir süre taşır, sonra indirir
+function pairCarry(u, A, B) {
+  const ec = ease01((u - 0.14) / 0.26) - ease01((u - 0.66) / 0.26);     // 0: ayakta, 1: kucakta
+  const eh = ease01((u - 0.04) / 0.12) - ease01((u - 0.90) / 0.08);     // eller bedene yaklaşır
+  const w = 2 * A.rig.head['upperarm01_L'].x, L = A.m.legLen;
+  stand(A, 3 - 7 * ec, 0.7, u, 1); stand(B, 3, 0.8, u, 1);
+  for (const k of ['L', 'R']) { dleg(A.P, k, 12 * ec, 22 * ec, A.m); bend(B.P, 'lowerleg01_' + k, 55 * ec); }
+  bend(A.P, 'neck01', 8 * ec);
+  faceOff(A, B, 'spine02', 0.45);
+  A.settle(); B.settle();
+  const W0 = B.rootW(), qS = B.q.clone(), f = A.fwd(), l = A.left();
+  // kadının kucaktaki kökü: erkeğin önünde, başı erkeğin soluna, yüzü yukarı
+  const hY = A.fkW(['spine01'])[0].y + 0.02 * L;
+  const Wc = V3(A.wx, 0, A.wz).add(f.clone().multiplyScalar(A.front('spine02') + 0.42 * w)).add(l.clone().multiplyScalar(-0.18 * L));
+  Wc.y = hY + B.back('spine02');
+  const Xl = new THREE.Vector3().crossVectors(l, V3(0, 1, 0));
+  const qL = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(Xl, l, V3(0, 1, 0)));
+  const Wt = W0.clone().lerp(Wc, ec);
+  B.wx = Wt.x; B.wz = Wt.z; setRootY(B, Wt.y);
+  B.orient(qS.clone().slerp(qL, ec));
+  for (const b of [A, B]) for (const k of ['L', 'R']) b.hang(k);
+  // erkek: sol el sırtın altına, sağ el dizlerin altına
+  const s4 = B.fkW(['spine04'])[0];
+  const tBack = s4.sub(B.fwd().multiplyScalar(B.back('spine04') + 0.03 * L));
+  const th = B.fkW(['upperleg01_L', 'upperleg01_R', 'lowerleg01_L', 'lowerleg01_R']);
+  const tThigh = th[0].add(th[1]).add(th[2]).add(th[3]).multiplyScalar(0.25).sub(B.fwd().multiplyScalar(0.09 * L));
+  const sideR = B.onTorso('spine02', [-0.5 * w, 0, 0]), sideL = B.onTorso('spine01', [0.5 * w, 0, 0]);
+  for (const [k, ts, tu] of [['L', sideR, tBack], ['R', sideL, tThigh]]) {
+    const sx = S[k], rest = A.fkW(['wrist_' + k])[0];
+    const T = rest.clone().lerp(ts, eh).lerp(tu, ec);
+    const Nw = l.clone().multiplyScalar(-sx).lerp(V3(0, 1, 0), ec);
+    A.reach(k, T, l.clone().multiplyScalar(sx * 0.4).add(V3(0, -1, 0)), f.clone().add(V3(0, 0.1, 0)), Nw);
+  }
+  hands(A, ['L', 'R'], 0.5);
+  // kadın: sağ kol erkeğin boynuna, sol el karnına
+  const neck = A.fkW(['neck01'])[0].add(l.clone().multiplyScalar(-0.35 * w)).sub(f.clone().multiplyScalar(0.05 * w));
+  const restR = B.fkW(['wrist_R'])[0];
+  B.reach('R', restR.clone().lerp(neck, ec), V3(0, -1, 0).add(B.left().multiplyScalar(-0.3)), l.clone().multiplyScalar(-1).add(V3(0, -0.3, 0)), V3(0, -1, 0));
+  const restL = B.fkW(['wrist_L'])[0], belly = B.onTorso('spine01', [0, 0, B.front('spine01') + 0.03 * L]);
+  B.reach('L', restL.clone().lerp(belly, ec), B.left().multiplyScalar(0.6).add(V3(0, -0.5, 0)), B.left().multiplyScalar(-1), B.fwd().multiplyScalar(-1));
+  hands(B, ['L', 'R'], 0.4);
+}
+
 function runPair(build, t, m, role) {
   const male = role === 'M', self = new Body(m.rig), other = new Body(scaledRig(m.rig, male ? PAIR_RATIO : 1 / PAIR_RATIO));
   other.dy = m.rig.ground - other.rig.ground;
@@ -1846,6 +1905,7 @@ export const CLIPS = [
   ...pairClips('cift_bel', 'Elini beline koyma', 'yetiskin', 4, pairWaist, true),
   ...pairClips('cift_elele', 'El ele tutuşma', 'yetiskin', 5, pairHoldHands, true),
   ...pairClips('cift_masaj', 'Omuz masajı', 'yetiskin', 6, pairMassage, true),
+  ...pairClips('cift_gelin', 'Gelin kucağı', 'yetiskin', 6, pairCarry, true),
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
