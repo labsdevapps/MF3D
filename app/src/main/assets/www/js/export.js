@@ -7,6 +7,7 @@ import { JAW_MAX } from './view.js';
 // Geçerli vücudu, seçilen hareketlerle .glb olarak üretir (metre cinsinden, ayaklar y=0'da).
 // Kaplama (giysi) rengi köşe renklerinde yazılı olduğu için dosyada da bulunur.
 export function buildGLB(view, ids) {
+  view.computeCover(); view.writeIndex();          // giysi altındaki gövde üçgenlerini güncel ölçülerle gizle
   const k = 0.1;                                   // MakeHuman birimi (desimetre) -> metre
   const src = view.geo, P = src.attributes.position.array;
   const geo = new THREE.BufferGeometry();

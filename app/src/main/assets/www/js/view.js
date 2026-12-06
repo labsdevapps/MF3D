@@ -187,7 +187,7 @@ export class View {
     this.nnPrev = nn; this.fitEyes(tp); this.fitMouth(tp); this.fitHair(tp); this.fitCloth(tp); this.fitBody(tp);
     this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = this.geo.attributes.color.needsUpdate = true;
     this.top = (ymax - ymin) * heightScale;
-    this.rig.fit(tp); this.rebuild(); this.draw();
+    this.rig.fit(tp); this.rebuild(); this.draw(); this.scheduleCover();
   }
   // Göz küreleri: merkez = göz kemiği başı, yarıçap = çukura en yakın köşe uzaklığı (göz boyutu hedefiyle birlikte büyür/küçülür)
   fitEyes(tp) {
@@ -261,7 +261,7 @@ export class View {
     bm.setDrawRange(0, s.nTri * 3);
     bm.index.needsUpdate = bm.attributes.skinIndex.needsUpdate = bm.attributes.skinWeight.needsUpdate = bm.attributes.uv.needsUpdate = true;
     this.bodyMesh.visible = true;
-    if (this.tp.some(x => x)) this.fitBody(this.tp);
+    if (this.tp.some(x => x)) { this.fitBody(this.tp); this.computeCover(); this.maskBody(); }
     this.draw();
   }
   fitBody(tp) {
@@ -317,6 +317,84 @@ export class View {
     if (this.tp.some(x => x)) { this.fitHair(this.tp); this.fitCloth(this.tp); this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true; }
     this.draw();
   }
+  // Giysi altında kalan gövde üçgenlerini gizler. Bu giysi dosyalarında MakeHuman silme listesi (delete_verts) yok;
+  // gövde giysinin altında açıkta kaldığı için hareket sırasında giysiyi delip "yırtık" gibi görünüyordu.
+  // Bir gövde köşesi, kendi normali boyunca bir giysi üçgenine çarpıyorsa "örtülü" sayılır; üç köşesi de örtülü olan üçgen gizlenir.
+  // P: giysi üçgenlerinin köşe konumları, QP/QN: sınanacak köşeler ve normalleri.
+  coverTest(P, tris, nT, QP, QN, count, out) {
+    out.fill(0);
+    if (!nT) return;
+    const cs = 0.5, grid = new Map(), key = (x, y, z) => ((x + 512) * 1048576) + ((y + 512) * 1024) + (z + 512);
+    for (let t = 0; t < nT; t++) {
+      const a = tris[t * 3], b = tris[t * 3 + 1], c = tris[t * 3 + 2];
+      const x0 = Math.min(P[a * 3], P[b * 3], P[c * 3]), x1 = Math.max(P[a * 3], P[b * 3], P[c * 3]);
+      const y0 = Math.min(P[a * 3 + 1], P[b * 3 + 1], P[c * 3 + 1]), y1 = Math.max(P[a * 3 + 1], P[b * 3 + 1], P[c * 3 + 1]);
+      const z0 = Math.min(P[a * 3 + 2], P[b * 3 + 2], P[c * 3 + 2]), z1 = Math.max(P[a * 3 + 2], P[b * 3 + 2], P[c * 3 + 2]);
+      for (let x = Math.floor(x0 / cs); x <= Math.floor(x1 / cs); x++) for (let y = Math.floor(y0 / cs); y <= Math.floor(y1 / cs); y++) for (let z = Math.floor(z0 / cs); z <= Math.floor(z1 / cs); z++) {
+        const kk = key(x, y, z), g = grid.get(kk); if (g) g.push(t); else grid.set(kk, [t]);
+      }
+    }
+    const IN = 0.1, TMAX = 0.9, seen = new Int32Array(nT).fill(-1);
+    for (let i = 0; i < count; i++) {
+      const l = Math.hypot(QN[i * 3], QN[i * 3 + 1], QN[i * 3 + 2]) || 1;
+      const dx = QN[i * 3] / l, dy = QN[i * 3 + 1] / l, dz = QN[i * 3 + 2] / l;
+      const ox = QP[i * 3] - dx * IN, oy = QP[i * 3 + 1] - dy * IN, oz = QP[i * 3 + 2] - dz * IN;
+      let hit = false;
+      for (let st = 0; st <= 4 && !hit; st++) {
+        const tt = (TMAX + IN) * st / 4, g = grid.get(key(Math.floor((ox + dx * tt) / cs), Math.floor((oy + dy * tt) / cs), Math.floor((oz + dz * tt) / cs)));
+        if (!g) continue;
+        for (const t of g) {
+          if (seen[t] === i) continue; seen[t] = i;
+          const a = tris[t * 3], b = tris[t * 3 + 1], c = tris[t * 3 + 2];
+          const e1x = P[b * 3] - P[a * 3], e1y = P[b * 3 + 1] - P[a * 3 + 1], e1z = P[b * 3 + 2] - P[a * 3 + 2];
+          const e2x = P[c * 3] - P[a * 3], e2y = P[c * 3 + 1] - P[a * 3 + 1], e2z = P[c * 3 + 2] - P[a * 3 + 2];
+          const hx = dy * e2z - dz * e2y, hy = dz * e2x - dx * e2z, hz = dx * e2y - dy * e2x;
+          const det = e1x * hx + e1y * hy + e1z * hz; if (Math.abs(det) < 1e-9) continue;
+          const f = 1 / det, sx = ox - P[a * 3], sy = oy - P[a * 3 + 1], sz = oz - P[a * 3 + 2];
+          const u = f * (sx * hx + sy * hy + sz * hz); if (u < 0 || u > 1) continue;
+          const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x;
+          const v = f * (dx * qx + dy * qy + dz * qz); if (v < 0 || u + v > 1) continue;
+          const tr = f * (e2x * qx + e2y * qy + e2z * qz);
+          if (tr > 0 && tr < TMAX + IN) { hit = true; break; }
+        }
+      }
+      if (hit) out[i] = 1;
+    }
+  }
+  // örtülme dizilerini günceller (giysi/gövde seçimi değişince ve vücut ölçüleri durulunca çağrılır)
+  computeCover() {
+    const nB = this.d.nBody, CL = this.d.clothes, P = this.geo.attributes.position.array, tris = [];
+    for (const k of ['suit', 'pants', 'shoes']) {
+      const s = this.selC[k]; if (!s) continue;
+      for (let t = 0; t < s.nTri; t += 2) for (let q = 0; q < 3; q++) tris.push(this.slot[k] + CL.tris[(s.tOff + t) * 3 + q]);
+    }
+    const nT = tris.length / 3;
+    if (!this.cov) this.cov = new Uint8Array(nB);
+    if (this.nnPrev && this.tp.some(x => x)) this.coverTest(P, tris, nT, this.tp, this.nnPrev, nB, this.cov); else this.cov.fill(0);
+    if (this.bodySel) {
+      const bm = this.bodyGeo, n = this.bodySel.nV;
+      if (!this.covB) this.covB = new Uint8Array(bm.attributes.position.count);
+      const tmp = new Uint8Array(n);
+      this.coverTest(P, tris, nT, bm.attributes.position.array, bm.attributes.normal.array, n, tmp);
+      this.covB.fill(0); this.covB.set(tmp);
+    } else if (this.covB) this.covB.fill(0);
+  }
+  // vücut ölçüleri değişirken her karede değil, kaydırma durunca hesaplanır
+  scheduleCover() {
+    clearTimeout(this._cvT);
+    this._cvT = setTimeout(() => { this.computeCover(); this.writeIndex(); this.draw(); }, 250);
+  }
+  // kas gövdesi (proxy) ağında örtülü üçgenleri gizler
+  maskBody() {
+    if (!this.bodySel) return;
+    const s = this.bodySel, B = this.d.bodies, ix = this.bodyGeo.index.array, cv = this.covB;
+    for (let t = 0; t < s.nTri; t++) {
+      const a = B.tris[(s.tOff + t) * 3], b = B.tris[(s.tOff + t) * 3 + 1], c = B.tris[(s.tOff + t) * 3 + 2];
+      if (cv && cv[a] && cv[b] && cv[c]) { ix[t * 3] = ix[t * 3 + 1] = ix[t * 3 + 2] = a; }
+      else { ix[t * 3] = a; ix[t * 3 + 1] = b; ix[t * 3 + 2] = c; }
+    }
+    this.bodyGeo.index.needsUpdate = true;
+  }
   writeIndex() {
     const g = this.geo, ix = g.index.array, H = this.d.hair, CL = this.d.clothes;
     // Secili kiyafetlerin altindaki vucut ucgenleri gizlenir (bozuk ucgen = gorunmez)
@@ -325,9 +403,11 @@ export class View {
     const BT = this.d.tris, EP = this.d.expPos;
     for (let t = 0; t < BT.length; t += 3) {
       const a = BT[t], b = BT[t + 1], c = BT[t + 2];
-      if (hid.size && hid.has(EP[a]) && hid.has(EP[b]) && hid.has(EP[c])) { ix[t] = ix[t + 1] = ix[t + 2] = a; }
+      const cv = this.cov;
+      if ((hid.size && hid.has(EP[a]) && hid.has(EP[b]) && hid.has(EP[c])) || (cv && cv[EP[a]] && cv[EP[b]] && cv[EP[c]])) { ix[t] = ix[t + 1] = ix[t + 2] = a; }
       else { ix[t] = a; ix[t + 1] = b; ix[t + 2] = c; }
     }
+    this.maskBody();
     let n = this.idxBase;
     for (const k of ['brow', 'lash', 'hair']) {
       const s = this.sel[k]; if (!s) continue;
@@ -354,7 +434,7 @@ export class View {
     if (this.selC[kind]) this.writeCloth(kind, this.selC[kind]);
     this.writeIndex();
     g.attributes.skinIndex.needsUpdate = g.attributes.skinWeight.needsUpdate = g.attributes.color.needsUpdate = true;
-    if (this.tp.some(x => x)) { this.fitCloth(this.tp); g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; }
+    if (this.tp.some(x => x)) { this.fitCloth(this.tp); g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; this.computeCover(); this.writeIndex(); }
     this.draw();
   }
   writeCloth(kind, s) {
@@ -395,7 +475,7 @@ export class View {
   }
   // Giysi köşesi gövde yüzeyinin altında/çok yakınında kalırsa cilt giysiyi delip "yırtık" gibi görünür (yaklaştıkça artar,
   // çünkü derinlik tamponu yakında daha hassastır). En yakın gövde köşesinin normali boyunca giysiyi dışarı iter.
-  clearBody(tp, P, base, nV, gap = 0.05, maxPush = 0.25) {
+  clearBody(tp, P, base, nV, gap = 0.1, maxPush = 0.3) {
     const nn = this.nnPrev; if (!nn) return;
     const nB = this.d.nBody, cs = 0.5, grid = new Map();
     const key = (x, y, z) => ((x + 512) * 1048576) + ((y + 512) * 1024) + (z + 512);
