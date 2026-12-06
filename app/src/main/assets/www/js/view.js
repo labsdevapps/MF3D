@@ -33,12 +33,12 @@ export class View {
     const hv = data.hair.variants, big = k => hv.filter(x => x.kind === k).reduce((a, x) => Math.max(a, x.nV), 0);
     const bigT = k => hv.filter(x => x.kind === k).reduce((a, x) => Math.max(a, x.nTri), 0);
     const CLV = data.clothes.variants, bigC = k => CLV.filter(x => x.kind === k).reduce((a, x) => Math.max(a, x.nV), 0), bigCT = k => CLV.filter(x => x.kind === k).reduce((a, x) => Math.max(a, x.nTri), 0);
-    this.slot = { brow: HB0, lash: HB0 + big('brow'), hair: HB0 + big('brow') + big('lash'), suit: HB0 + big('brow') + big('lash') + big('hair'), shoes: HB0 + big('brow') + big('lash') + big('hair') + bigC('suit'), hat: HB0 + big('brow') + big('lash') + big('hair') + bigC('suit') + bigC('shoes') };
-    const NV = this.NV = HB0 + big('brow') + big('lash') + big('hair') + bigC('suit') + bigC('shoes') + bigC('hat');
+    this.slot = { brow: HB0, lash: HB0 + big('brow'), hair: HB0 + big('brow') + big('lash'), suit: HB0 + big('brow') + big('lash') + big('hair'), shoes: HB0 + big('brow') + big('lash') + big('hair') + bigC('suit'), hat: HB0 + big('brow') + big('lash') + big('hair') + bigC('suit') + bigC('shoes'), pants: HB0 + big('brow') + big('lash') + big('hair') + bigC('suit') + bigC('shoes') + bigC('hat') };
+    const NV = this.NV = HB0 + big('brow') + big('lash') + big('hair') + bigC('suit') + bigC('shoes') + bigC('hat') + bigC('pants');
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
-    const ix = new Uint32Array(data.tris.length + 2 * et.idx.length + mo.tris.length + 3 * (bigT('brow') + bigT('lash') + bigT('hair') + bigCT('suit') + bigCT('shoes') + bigCT('hat')));
+    const ix = new Uint32Array(data.tris.length + 2 * et.idx.length + mo.tris.length + 3 * (bigT('brow') + bigT('lash') + bigT('hair') + bigCT('suit') + bigCT('shoes') + bigCT('hat') + bigCT('pants')));
     this.idxBase = data.tris.length + 2 * et.idx.length + mo.tris.length;
     ix.set(data.tris);
     for (let s = 0; s < 2; s++) for (let i = 0; i < et.idx.length; i++) ix[data.tris.length + s * et.idx.length + i] = et.idx[i] + data.nExp + s * et.n;
@@ -72,7 +72,7 @@ export class View {
       si[e * 4] = jawB; sw[e * 4] = w; si[e * 4 + 1] = headB; sw[e * 4 + 1] = 1 - w;
       for (let c = 0; c < 3; c++) CA[e * 3 + c] = lin(mo.cols[i * 3 + c]);
     }
-    this.skinBase = SKIN; this.skinTex = {}; this.mouthOpen = 0; this.sel = { brow: null, lash: null, hair: null }; this.selC = { suit: null, shoes: null, hat: null }; this.hairColor = new THREE.Color('#3b2a20'); this.browColor = new THREE.Color('#3b2a20'); this.lashColor = new THREE.Color('#1a1411');
+    this.skinBase = SKIN; this.skinTex = {}; this.mouthOpen = 0; this.sel = { brow: null, lash: null, hair: null }; this.selC = { suit: null, shoes: null, hat: null, pants: null }; this.hairColor = new THREE.Color('#3b2a20'); this.browColor = new THREE.Color('#3b2a20'); this.lashColor = new THREE.Color('#1a1411');
     this.hn = new Float32Array(NV * 3);
     this.mn = new Float32Array(mo.n * 3);
     g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
@@ -324,7 +324,7 @@ export class View {
       const s = this.sel[k]; if (!s) continue;
       for (let i = 0; i < s.nTri * 3; i++) ix[n++] = H.tris[s.tOff * 3 + i] + this.slot[k];
     }
-    for (const k of ['suit', 'shoes', 'hat']) {
+    for (const k of ['suit', 'shoes', 'hat', 'pants']) {
       const s = this.selC[k]; if (!s) continue;
       for (let i = 0; i < s.nTri * 3; i++) ix[n++] = CL.tris[s.tOff * 3 + i] + this.slot[k];
     }
@@ -386,7 +386,7 @@ export class View {
   fitCloth(tp) {
     const CL = this.d.clothes, P = this.geo.attributes.position.array, N = this.geo.attributes.normal.array;
     const S = [0, 1, 2].map(k => { const [a, b, den] = CL.scale[k]; return Math.abs(tp[a * 3 + k] - tp[b * 3 + k]) / den; });
-    for (const k of ['suit', 'shoes', 'hat']) {
+    for (const k of ['suit', 'shoes', 'hat', 'pants']) {
       const s = this.selC[k]; if (!s) continue;
       const base = this.slot[k];
       for (let i = 0; i < s.nV; i++) {

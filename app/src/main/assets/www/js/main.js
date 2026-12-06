@@ -69,18 +69,18 @@ function fillBody() {
   sel.value = pick; view.setBody(pick || null);
 }
 // Giysi seçicileri: cinsiyet kaydırıcısına göre (erkek / kadın) + unisex giysiler
-const CLOTH_NAMES = { female_elegantsuit01: 'Kadın şık takım 01', female_sportsuit01: 'Kadın spor takım 01', fedora_cocked: 'Fötr şapka (eğik)', fedora01: 'Fötr şapka 01', male_casualsuit01: 'Günlük takım 01', male_casualsuit02: 'Günlük takım 02', male_casualsuit03: 'Günlük takım 03', male_casualsuit04: 'Günlük takım 04', male_casualsuit05: 'Günlük takım 05', male_worksuit01: 'İş takımı 01', male_elegantsuit01: 'Şık takım 01', shoes02: 'Ayakkabı 02', shoes03: 'Ayakkabı 03', shoes04: 'Ayakkabı 04', shoes05: 'Ayakkabı 05', shoes06: 'Ayakkabı 06', female_casualsuit01: 'Kadın takım 01', female_casualsuit02: 'Kadın takım 02', male_casualsuit06: 'Günlük takım 06', male_shoes01: 'Erkek ayakkabı 01', 'elvs_crude_t-shirt_male': 'Basit tişört (erkek)', 'joepal_crude_t-shirt_female': 'Basit tişört (kadın)', skalldyrssuppe_tube_top_funky_colors: 'Straplez üst', 'toigo_basic_tucked_t-shirt': 'Tişört (içeri atılmış)', 'toigo_bodice-style_top': 'Korse üst', toigo_fisherman_sweater: 'Balıkçı kazağı' };
+const CLOTH_NAMES = { female_elegantsuit01: 'Kadın şık takım 01', female_sportsuit01: 'Kadın spor takım 01', fedora_cocked: 'Fötr şapka (eğik)', fedora01: 'Fötr şapka 01', male_casualsuit01: 'Günlük takım 01', male_casualsuit02: 'Günlük takım 02', male_casualsuit03: 'Günlük takım 03', male_casualsuit04: 'Günlük takım 04', male_casualsuit05: 'Günlük takım 05', male_worksuit01: 'İş takımı 01', male_elegantsuit01: 'Şık takım 01', shoes02: 'Ayakkabı 02', shoes03: 'Ayakkabı 03', shoes04: 'Ayakkabı 04', shoes05: 'Ayakkabı 05', shoes06: 'Ayakkabı 06', female_casualsuit01: 'Kadın takım 01', female_casualsuit02: 'Kadın takım 02', male_casualsuit06: 'Günlük takım 06', male_shoes01: 'Erkek ayakkabı 01', 'elvs_crude_t-shirt_male': 'Basit tişört (erkek)', 'joepal_crude_t-shirt_female': 'Basit tişört (kadın)', skalldyrssuppe_tube_top_funky_colors: 'Straplez üst', 'toigo_basic_tucked_t-shirt': 'Tişört (içeri atılmış)', 'toigo_bodice-style_top': 'Korse üst', toigo_fisherman_sweater: 'Balıkçı kazağı', cortu_cargo_pants: 'Kargo pantolon', cortu_jeans_shorts: 'Kot şort', toigo_wool_pants: 'Yün pantolon' };
 let clothSide = null;
 function fillCloth(force = false) {
   const side = body.p.gender >= 0.5 ? 'male' : 'female';
   if (side === clothSide && !force) return;
   const init = clothSide === null;
   clothSide = side;
-  for (const [kind, id] of [['suit', 'suitSel'], ['shoes', 'shoeSel'], ['hat', 'hatSel']]) {
+  for (const [kind, id] of [['suit', 'suitSel'], ['shoes', 'shoeSel'], ['hat', 'hatSel'], ['pants', 'pantsSel']]) {
     const sel = $('#' + id), prev = sel.value;
     const list = view.d.clothes.variants.filter(v => v.kind === kind && (v.gender === 'unisex' || v.gender === side));
     sel.innerHTML = '<option value="">Yok</option>' + list.map(v => `<option value="${v.name}">${CLOTH_NAMES[v.name] || v.name}</option>`).join('');
-    const pick = list.some(v => v.name === prev) ? prev : (!init && prev === '') ? '' : (kind !== 'hat' && list[0] ? list[0].name : '');
+    const pick = list.some(v => v.name === prev) ? prev : (!init && prev === '') ? '' : (kind !== 'hat' && kind !== 'pants' && list[0] ? list[0].name : '');
     sel.value = pick; view.setCloth(kind, pick || null);
   }
 }
@@ -149,9 +149,10 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     $('#suitSel').onchange = e => view.setCloth('suit', e.target.value || null);
     $('#shoeSel').onchange = e => view.setCloth('shoes', e.target.value || null);
     $('#hatSel').onchange = e => view.setCloth('hat', e.target.value || null);
+    $('#pantsSel').onchange = e => view.setCloth('pants', e.target.value || null);
     // giysi rengi: orijinal + hazir renkler (secili giysiye uygulanir, giysi degisince renk korunur)
     const CLOTH_COLORS = [['Orijinal', ''], ['Siyah', '#2a2a2e'], ['Gri', '#8d8f94'], ['Kırmızı', '#c0392b'], ['Pembe', '#d96fa0'], ['Mavi', '#2f6fb5'], ['Yeşil', '#3f8f4f'], ['Sarı', '#e0b830'], ['Kahve', '#7a5230']];
-    for (const [kind, rowId] of [['suit', 'suitRow'], ['shoes', 'shoeRow'], ['hat', 'hatRow']]) {
+    for (const [kind, rowId] of [['suit', 'suitRow'], ['shoes', 'shoeRow'], ['hat', 'hatRow'], ['pants', 'pantsRow']]) {
       for (const [name, hex] of CLOTH_COLORS) {
         const b = document.createElement('button'); b.dataset.k = hex; b.title = name; b.setAttribute('aria-label', name);
         b.style.background = hex || 'linear-gradient(135deg,#d9a891 50%,#4f6f9f 50%)';
@@ -202,7 +203,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || {}).name || 'none';
     const buildPrompt = wish => {
       const faceEx = {}; for (const [k] of FACE) faceEx[k] = 0;
-      const example = { age: 35, gender: 100, weight: 50, muscle: 50, height: 100, race: 'eu', body: 'standard', eye: 'brown', hair: 'short02', hair_color: 'darkbrown', brow_color: 'darkbrown', face: faceEx, suit: firstCloth('suit'), suit_color: 'original', shoes: firstCloth('shoes'), shoes_color: 'black', hat: 'none', hat_color: 'original', not: '' };
+      const example = { age: 35, gender: 100, weight: 50, muscle: 50, height: 100, race: 'eu', body: 'standard', eye: 'brown', hair: 'short02', hair_color: 'darkbrown', brow_color: 'darkbrown', face: faceEx, suit: firstCloth('suit'), suit_color: 'original', shoes: firstCloth('shoes'), shoes_color: 'black', hat: 'none', hat_color: 'original', pants: 'none', pants_color: 'original', not: '' };
       return [
         'Sen bir 3B insan karakter uygulaması için ayar üreten bir asistansın. Aşağıdaki kurallara ve alan listesine göre, mesajın EN ALTINDAKİ isteğe uygun karakter ayarlarını hazırla.',
         '',
@@ -229,8 +230,9 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
         'suit: none veya ' + clothList('suit'),
         'shoes: none veya ' + clothList('shoes'),
         'hat: none veya ' + clothList('hat'),
+        'pants: none veya ' + clothList('pants') + ' (alt giysi; belirtilmediyse none)',
         '(Erkek karakter için yalnızca erkek ve herkes giysilerini, kadın karakter için yalnızca kadın ve herkes giysilerini seç. Kıyafet belirtilmediyse suit için sade bir günlük takım, shoes için uygun bir ayakkabı seç, hat için none yaz.)',
-        'suit_color, shoes_color, hat_color: original, black, gray, red, pink, blue, green, yellow, brown',
+        'suit_color, shoes_color, hat_color, pants_color: original, black, gray, red, pink, blue, green, yellow, brown',
         'not: kısa Türkçe not (yoksa boş metin)',
         '',
         'ÖRNEK ÇIKTI BİÇİMİ (yalnızca biçim içindir, değerleri isteğime göre değiştir):',
@@ -289,7 +291,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
         const v = bd === 'muscle' && opt ? opt.value : '';
         sel.value = v; view.setBody(v || null);
       }
-      for (const [kind, id, rowId] of [['suit', 'suitSel', 'suitRow'], ['shoes', 'shoeSel', 'shoeRow'], ['hat', 'hatSel', 'hatRow']]) {
+      for (const [kind, id, rowId] of [['suit', 'suitSel', 'suitRow'], ['shoes', 'shoeSel', 'shoeRow'], ['hat', 'hatSel', 'hatRow'], ['pants', 'pantsSel', 'pantsRow']]) {
         const sel = $('#' + id);
         if (typeof o[kind] === 'string') {
           const t = o[kind].trim().toLowerCase(), val = t === 'none' ? '' : t;
