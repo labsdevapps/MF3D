@@ -301,6 +301,44 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
       refresh();
       toast(typeof o.not === 'string' && o.not.trim() ? o.not.trim().slice(0, 240) : 'Karakter hazır');
     };
+
+    // Estetik rastgele karakterler: tamamen rastgele sayılar yerine dengeli tasarım profilleri.
+    const randomPick = list => list[Math.floor(Math.random() * list.length)];
+    const RANDOM_STYLES = [
+      { name: 'Şehirli ve zarif', gender: 0, age: 29, weight: 43, muscle: 38, height: 102, race: 'eu', eye: 'green', hair_color: 'darkbrown', suit_color: 'black', shoes_color: 'black', face: { eyesize: 8, eyeopen: 12, eyetilt: 8, brow: 5, nosesize: -5, mouthw: 8, lips: 12, cheek: 10, chinw: -5 } },
+      { name: 'Modern ve karizmatik', gender: 100, age: 34, weight: 48, muscle: 58, height: 105, race: 'eu', eye: 'hazel', hair_color: 'darkbrown', suit_color: 'blue', shoes_color: 'brown', face: { eyesize: 3, eyetilt: 4, brow: -5, nosesize: 4, nosewidth: -5, mouthw: 5, chinw: 10, chinfwd: 8, cheek: 4 } },
+      { name: 'Sportif ve dinamik', gender: 100, age: 26, weight: 46, muscle: 76, height: 106, race: 'af', eye: 'brown', hair_color: 'black', suit_color: 'gray', shoes_color: 'black', face: { eyesize: 2, brow: -4, nosewidth: 5, mouthw: 6, chinw: 8, chinfwd: 5 } },
+      { name: 'Sanatçı ruhlu', gender: 0, age: 31, weight: 46, muscle: 35, height: 99, race: 'as', eye: 'brown', hair_color: 'black', suit_color: 'green', shoes_color: 'brown', face: { eyesize: 12, eyeopen: 10, eyedist: 5, eyetilt: 10, brow: 6, nosesize: -8, mouthw: 5, lips: 15, cheek: 12 } },
+      { name: 'Klasik ve güven veren', gender: 100, age: 42, weight: 54, muscle: 52, height: 101, race: 'mix', eye: 'brown', hair_color: 'brown', suit_color: 'black', shoes_color: 'black', face: { brow: -3, nosesize: 3, nosewidth: 2, mouthw: 3, chinw: 8, chinfwd: 6, headw: 3 } },
+      { name: 'Zarif ve enerjik', gender: 0, age: 24, weight: 40, muscle: 34, height: 101, race: 'af', eye: 'amber', hair_color: 'black', suit_color: 'red', shoes_color: 'black', face: { eyesize: 10, eyeopen: 8, eyetilt: 5, brow: 4, nosewidth: -5, mouthw: 8, lips: 10, cheek: 8, chinw: -4 } },
+      { name: 'Rahat ve doğal', gender: 100, age: 30, weight: 50, muscle: 48, height: 100, race: 'as', eye: 'brown', hair_color: 'black', suit_color: 'green', shoes_color: 'gray', face: { eyesize: 5, eyeopen: 4, brow: 2, nosewidth: -2, mouthw: 4, chinw: 4 } },
+      { name: 'Olgun ve sofistike', gender: 0, age: 46, weight: 50, muscle: 42, height: 98, race: 'eu', eye: 'gray', hair_color: 'gray', suit_color: 'blue', shoes_color: 'black', face: { eyesize: 4, brow: 2, nosesize: 2, mouthw: 6, lips: 8, cheek: 5, chinw: -2 } }
+    ];
+    $('#randomChar').onclick = async () => {
+      const btn = $('#randomChar'); btn.disabled = true;
+      try {
+        const style = randomPick(RANDOM_STYLES);
+        const gender = style.gender >= 50 ? 'male' : 'female';
+        const suits = data.clothes.variants.filter(v => v.kind === 'suit' && (v.gender === gender || v.gender === 'unisex'));
+        const shoes = data.clothes.variants.filter(v => v.kind === 'shoes' && (v.gender === gender || v.gender === 'unisex'));
+        const hair = data.hair.variants.filter(v => v.kind === 'hair');
+        const o = {
+          age: style.age, gender: style.gender, weight: style.weight, muscle: style.muscle,
+          height: style.height, race: style.race, body: style.muscle >= 70 ? 'muscle' : 'standard',
+          eye: style.eye, hair: hair.length ? randomPick(hair).name : 'none',
+          hair_color: style.hair_color, brow_color: style.hair_color === 'gray' ? 'gray' : style.hair_color === 'red' ? 'brown' : style.hair_color,
+          face: { ...style.face },
+          suit: suits.length ? randomPick(suits).name : 'none',
+          suit_color: style.suit_color,
+          shoes: shoes.length ? randomPick(shoes).name : 'none',
+          shoes_color: style.shoes_color,
+          hat: 'none', hat_color: 'original', not: style.name
+        };
+        await applyChar(o);
+        toast(style.name + ' karakteri oluşturuldu');
+      } catch (e) { toast('Karakter oluşturulamadı: ' + (e.message || e)); }
+      finally { btn.disabled = false; }
+    };
     const bridge = window.AndroidBridge;
     const AI_URL = { claude: 'https://claude.ai/new', chatgpt: 'https://chatgpt.com/', gemini: 'https://gemini.google.com/app' };
     const copyTxt = async t => { try { if (bridge && bridge.copyText) return !!bridge.copyText(t); await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } };
