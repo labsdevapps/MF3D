@@ -331,6 +331,14 @@ export class View {
     this.idxCount = n; g.setDrawRange(0, n); g.index.needsUpdate = true;
   }
   // Giysi (takım / ayakkabı): seçili varyantın köşeleri ve doku renkleri slota yazılır
+  setClothColor(kind, hex) {
+    this.clothTint = this.clothTint || {};
+    this.clothTint[kind] = hex ? new THREE.Color(hex) : null;
+    const s = this.selC[kind]; if (!s) return;
+    this.writeCloth(kind, s);
+    this.geo.attributes.color.needsUpdate = true;
+    this.draw();
+  }
   setCloth(kind, name) {
     this.selC[kind] = name ? this.d.clothes.variants.find(x => x.name === name) : null;
     const g = this.geo;
@@ -346,7 +354,8 @@ export class View {
     for (let i = 0; i < s.nV; i++) {
       const e = base + i, r0 = (s.vOff + i) * 3, q0 = (s.vOff + i) * 4;
       for (let q = 0; q < 4; q++) { si[e * 4 + q] = CL.skidx[q0 + q]; sw[e * 4 + q] = CL.skwt[q0 + q] / 255; }
-      for (let c = 0; c < 3; c++) C[e * 3 + c] = lin(CL.cols[r0 + c]);
+      const tn = this.clothTint && this.clothTint[kind];
+      for (let c = 0; c < 3; c++) C[e * 3 + c] = lin(CL.cols[r0 + c]) * (tn ? (c === 0 ? tn.r : c === 1 ? tn.g : tn.b) : 1);
     }
   }
   fitCloth(tp) {
