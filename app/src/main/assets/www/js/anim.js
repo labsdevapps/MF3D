@@ -282,9 +282,9 @@ function salute(t, m) {
   legsIn(P, 8);
   armChain(P, 'L', m.rig, new THREE.Vector3(0.15, -1, 0.05), new THREE.Vector3(0.1, -1, 0.1), IDQ);
   const sx = S.R, rig = m.rig;
-  const target = rig.head['head'].clone().add(new THREE.Vector3(sx * 0.75, 0.5, 0.15));   // kaş/şakak hizası, yüzün dışında
-  const { dirU, dirF } = reachDirs(rig, 'R', target, new THREE.Vector3(sx, -0.3, -0.4));  // dirsek dışa
-  armHand(P, 'R', rig, dirU, dirF, new THREE.Vector3(sx * 0.4, 0.9, 0.1), new THREE.Vector3(0, 0, -1), IDQ);  // parmaklar yukarı-dışa, avuç öne
+  const target = rig.head['head'].clone().add(new THREE.Vector3(sx * 0.6, 0.25, 0.1));   // kaş/şakak hizası, yüzün dışında
+  const { dirU, dirF } = reachDirs(rig, 'R', target, new THREE.Vector3(sx, -2, 0));  // dirsek dışa
+  armHand(P, 'R', rig, dirU, dirF, new THREE.Vector3(sx * 0.2, 0.95, 0.2), new THREE.Vector3(0, 0, -1), IDQ);  // parmaklar yukarı-dışa, avuç öne
   add(P, 'spine03', 0.8 * b);
   return { P, y: -0.002 * m.legLen * b };
 }
