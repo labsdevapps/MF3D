@@ -28,6 +28,7 @@ function refresh(fit = false) {
     $('#gender').value = Math.round(body.p.gender * 100);
     mark('#sexRow', body.p.gender < 0.5 ? 'kiz' : 'erkek');
     fillCloth();
+    fillBody();
     syncSkin();
     const y = body.years();
     mark('#groupRow', y < 4 ? 'bebek' : y < 13 ? 'cocuk' : y < 20 ? 'ergen' : y < 60 ? 'yetiskin' : 'yasli');
@@ -53,6 +54,19 @@ async function syncSkin() {
   const key = skinMode === 'auto' ? autoSkin() : (skinMode || null);
   if (key === skinKey) return; skinKey = key;
   await view.setSkin(key); refresh();
+}
+// Vücut modeli: Standart (taban) veya kas gövdesi; cinsiyete göre filtrelenir
+const BODY_NAMES = { male_muscle_13290: 'Kas gövde (erkek)', female_muscle_13442: 'Kas gövde (kadın)' };
+let bodySide = null;
+function fillBody() {
+  const side = body.p.gender >= 0.5 ? 'male' : 'female';
+  if (side === bodySide) return;
+  bodySide = side;
+  const sel = $('#bodySel'), prev = sel.value;
+  const list = view.d.bodies.variants.filter(v => v.gender === side);
+  sel.innerHTML = '<option value="">Standart</option>' + list.map(v => `<option value="${v.name}">${BODY_NAMES[v.name] || v.name}</option>`).join('');
+  const pick = list.some(v => v.name === prev) ? prev : '';
+  sel.value = pick; view.setBody(pick || null);
 }
 // Giysi seçicileri: cinsiyet kaydırıcısına göre (erkek / kadın) + unisex giysiler
 const CLOTH_NAMES = { female_elegantsuit01: 'Kadın şık takım 01', female_sportsuit01: 'Kadın spor takım 01', fedora_cocked: 'Fötr şapka (eğik)', fedora01: 'Fötr şapka 01', male_casualsuit01: 'Günlük takım 01', male_casualsuit02: 'Günlük takım 02', male_casualsuit03: 'Günlük takım 03', male_casualsuit04: 'Günlük takım 04', male_casualsuit05: 'Günlük takım 05', male_worksuit01: 'İş takımı 01', male_elegantsuit01: 'Şık takım 01', shoes02: 'Ayakkabı 02', shoes03: 'Ayakkabı 03', shoes04: 'Ayakkabı 04', shoes05: 'Ayakkabı 05', shoes06: 'Ayakkabı 06', female_casualsuit01: 'Kadın takım 01', female_casualsuit02: 'Kadın takım 02', male_casualsuit06: 'Günlük takım 06', male_shoes01: 'Erkek ayakkabı 01' };
@@ -136,6 +150,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     $('#shoeSel').onchange = e => view.setCloth('shoes', e.target.value || null);
     $('#hatSel').onchange = e => view.setCloth('hat', e.target.value || null);
     $('#skinSel').innerHTML = '<option value="auto">Otomatik</option><option value="none">Düz ten</option>' + Object.entries(SKIN_NAMES).map(([k, n]) => '<option value="' + k + '">' + n + '</option>').join('');
+    $('#bodySel').onchange = e => view.setBody(e.target.value || null);
     $('#skinSel').onchange = e => { skinMode = e.target.value === 'none' ? '' : e.target.value; skinKey = undefined; syncSkin(); };
     setEye('brown');
     // hareket listesi (kategorilere göre)

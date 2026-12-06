@@ -85,6 +85,20 @@ export class View {
     this.mesh = new THREE.SkinnedMesh(g, [this.matSkin, this.mat]); this.mesh.name = 'MakeHuman3D';
     this.mesh.add(this.rig.root); this.mesh.bind(this.rig.skeleton, new THREE.Matrix4());
     this.mesh.frustumCulled = false; this.scene.add(this.mesh);
+    const BV = data.bodies.variants, capV = BV.reduce((a, x) => Math.max(a, x.nV), 0), capT = BV.reduce((a, x) => Math.max(a, x.nTri), 0);
+    const bg = this.bodyGeo = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(capV * 3), 3));
+    bg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(capV * 3), 3));
+    bg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(capV * 3), 3));
+    bg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(capV * 2), 2));
+    bg.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(capV * 4), 4));
+    bg.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(capV * 4), 4));
+    bg.setIndex(new THREE.BufferAttribute(new Uint32Array(capT * 3), 1));
+    this.bodyMesh = new THREE.SkinnedMesh(bg, this.matSkin);
+    this.bodyMesh.bind(this.rig.skeleton, new THREE.Matrix4());
+    this.bodyMesh.frustumCulled = false; this.bodyMesh.visible = false; this.scene.add(this.bodyMesh);
+    this.bodySel = null;
+
     this.tp = new Float32Array(data.nKept * 3);
     this.cur = null; this.mixer = null; this.clock = new THREE.Clock();
     this.kn = new Float32Array(data.nKept * 3);
@@ -170,7 +184,7 @@ export class View {
       const w = k < nBody ? cw[k] : 0;
       C[e3] = this.skinBase.r + (CLOTH.r - this.skinBase.r) * w; C[e3 + 1] = this.skinBase.g + (CLOTH.g - this.skinBase.g) * w; C[e3 + 2] = this.skinBase.b + (CLOTH.b - this.skinBase.b) * w;
     }
-    this.nnPrev = nn; this.fitEyes(tp); this.fitMouth(tp); this.fitHair(tp); this.fitCloth(tp);
+    this.nnPrev = nn; this.fitEyes(tp); this.fitMouth(tp); this.fitHair(tp); this.fitCloth(tp); this.fitBody(tp);
     this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = this.geo.attributes.color.needsUpdate = true;
     this.top = (ymax - ymin) * heightScale;
     this.rig.fit(tp); this.rebuild(); this.draw();
@@ -230,6 +244,48 @@ export class View {
       this.matSkin.map = this.skinTex[key]; this.skinBase = WHITE;
     }
     this.matSkin.needsUpdate = true; this.draw();
+  }
+  // Kas gövdesi (proxy): taban modelin köşelerine bağlı ayrı bir ağ; taban gövdenin üçgenleri gizlenir
+  setBody(name) {
+    this.bodySel = name ? this.d.bodies.variants.find(x => x.name === name) : null;
+    this.geo.groups[0].count = this.bodySel ? 0 : this.d.tris.length;
+    const bm = this.bodyGeo;
+    if (!this.bodySel) { this.bodyMesh.visible = false; this.draw(); return; }
+    const s = this.bodySel, B = this.d.bodies, si = bm.attributes.skinIndex.array, sw = bm.attributes.skinWeight.array, uv = bm.attributes.uv.array, ix = bm.index.array;
+    for (let i = 0; i < s.nV; i++) {
+      const q0 = (s.vOff + i) * 4;
+      for (let q = 0; q < 4; q++) { si[i * 4 + q] = B.skidx[q0 + q]; sw[i * 4 + q] = B.skwt[q0 + q] / 255; }
+      uv[i * 2] = B.uv[(s.vOff + i) * 2]; uv[i * 2 + 1] = B.uv[(s.vOff + i) * 2 + 1];
+    }
+    for (let i = 0; i < s.nTri * 3; i++) ix[i] = B.tris[s.tOff * 3 + i];
+    bm.setDrawRange(0, s.nTri * 3);
+    bm.index.needsUpdate = bm.attributes.skinIndex.needsUpdate = bm.attributes.skinWeight.needsUpdate = bm.attributes.uv.needsUpdate = true;
+    this.bodyMesh.visible = true;
+    if (this.tp.some(x => x)) this.fitBody(this.tp);
+    this.draw();
+  }
+  fitBody(tp) {
+    if (!this.bodySel) return;
+    const s = this.bodySel, B = this.d.bodies, bm = this.bodyGeo, P = bm.attributes.position.array, N = bm.attributes.normal.array, C = bm.attributes.color.array, ix = bm.index.array;
+    const cw = this.cw, bs = this.skinBase, d = this.d;
+    const S = [0, 1, 2].map(k => { const [a, b, den] = B.scale[k]; return Math.abs(tp[a * 3 + k] - tp[b * 3 + k]) / den; });
+    for (let i = 0; i < s.nV; i++) {
+      const r = (s.vOff + i) * 3, o = i * 3; let w = 0;
+      for (let c = 0; c < 3; c++) P[o + c] = tp[B.refs[r] * 3 + c] * B.wts[r] + tp[B.refs[r + 1] * 3 + c] * B.wts[r + 1] + tp[B.refs[r + 2] * 3 + c] * B.wts[r + 2] + B.offs[r + c] * S[c];
+      for (let j = 0; j < 3; j++) if (B.refs[r + j] < d.nBody) w += B.wts[r + j] * cw[B.refs[r + j]];
+      w = Math.min(1, w);
+      C[o] = bs.r + (CLOTH.r - bs.r) * w; C[o + 1] = bs.g + (CLOTH.g - bs.g) * w; C[o + 2] = bs.b + (CLOTH.b - bs.b) * w;
+    }
+    N.fill(0, 0, s.nV * 3);
+    for (let t = 0; t < s.nTri; t++) {
+      const a = ix[t * 3], b = ix[t * 3 + 1], c = ix[t * 3 + 2];
+      const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2];
+      const vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const q of [a, b, c]) { N[q * 3] += nx; N[q * 3 + 1] += ny; N[q * 3 + 2] += nz; }
+    }
+    for (let i = 0; i < s.nV; i++) { const o = i * 3, l = Math.hypot(N[o], N[o + 1], N[o + 2]) || 1; N[o] /= l; N[o + 1] /= l; N[o + 2] /= l; }
+    bm.attributes.position.needsUpdate = bm.attributes.normal.needsUpdate = bm.attributes.color.needsUpdate = true;
   }
   setHair(kind, name) {
     this.sel[kind] = name ? this.d.hair.variants.find(x => x.name === name) : null;

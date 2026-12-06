@@ -69,7 +69,11 @@ CLO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'clothes')
 CLOTH_DIRS = sorted(_glob.glob(os.path.join(CLO_DIR, '*')))
 CLOTH_IDS = set()
 for _d in CLOTH_DIRS: CLOTH_IDS |= {i for r in read_mhclo(_glob.glob(os.path.join(_d, '*.mhclo'))[0])[1] for i in r[0]}
-mouth_ids = {i for r in t_rows + g_rows for i in r[0]} | HAIR_IDS | CLOTH_IDS | {i for a, b, _ in t_sc.values() for i in (a, b)}
+# kas gövdeleri (tools/bodies/<ad>/): .proxy (taban modele referans) + .obj (kendi UV'leri)
+BODY_IDS = set()
+for _d in sorted(_glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bodies', '*'))):
+    BODY_IDS |= {i for r in read_mhclo(_glob.glob(os.path.join(_d, '*.proxy'))[0])[1] for i in r[0]}
+mouth_ids = {i for r in t_rows + g_rows for i in r[0]} | HAIR_IDS | CLOTH_IDS | BODY_IDS | {i for a, b, _ in t_sc.values() for i in (a, b)}
 extra = sorted(mouth_ids - set(body_set) - set(joint_set))
 
 kept = body_set + joint_set + extra    # saklanan köşeler (gövde + eklem yardımcıları + diş/dil yardımcıları)
@@ -491,3 +495,52 @@ with open(os.path.join(out, 'clothes.bin'), 'wb') as fo:
     fo.write(struct.pack('<I', len(cb))); fo.write(cb)
     for b in csec.values(): fo.write(b)
 print('clothes.bin', off // 1024, 'KB')
+
+# ---- kas gövdeleri -> bodies.bin (köşe = proxy'nin (köşe, uv) çifti; referans/ağırlık/ofset/uv/cilt ağırlığı) ----
+def build_body(name, folder):
+    ov, ovt, of = read_obj(os.path.join(folder, name + '.obj'))
+    sc, rows = read_mhclo(os.path.join(folder, name + '.proxy'))
+    assert len(rows) == len(ov), 'proxy satır sayısı obj ile uyuşmuyor: ' + name
+    Sx = np.array([abs(V[sc[a][0]][k] - V[sc[a][1]][k]) / sc[a][2] for k, a in enumerate('xyz')])
+    key2, ex, tris_ = {}, [], []
+    for face in of:
+        ids = []
+        for c in face:
+            k = (c[0], c[1])
+            if k not in key2: key2[k] = len(ex); ex.append(k)
+            ids.append(key2[k])
+        for i in range(1, len(ids) - 1): tris_ += [ids[0], ids[i], ids[i + 1]]
+    base = len(brefs) // 3
+    for v, vt in ex:
+        ids, w, o = rows[v]
+        brefs.extend(int(kmap[x]) for x in ids); bwts.extend(w); boffs.extend(float(x) for x in np.array(o) * Sx / SB)
+        u, t = ovt[vt] if vt >= 0 else (0.0, 0.0)
+        buv.extend([float(u), float(t)])
+        acc = {}
+        for j in range(3):
+            for wv, bn in full_infl[ids[j]]: acc[bn] = acc.get(bn, 0.0) + w[j] * wv
+        top = sorted(((bn, max(0.0, x)) for bn, x in acc.items()), key=lambda kv: -kv[1])[:4]
+        tot = sum(x for _, x in top) or 1.0
+        q = [min(255, max(0, round(x / tot * 255))) for _, x in top]
+        if q: q[0] += 255 - sum(q)
+        for j in range(4):
+            bskI.append(top[j][0] if j < len(top) else 0); bskW.append(q[j] if j < len(top) else 0)
+    t0 = len(btris) // 3; btris.extend(tris_)
+    bvariants.append({'name': name, 'gender': 'male' if name.startswith('male_') else 'female', 'nV': len(ex), 'nTri': len(tris_) // 3, 'vOff': base, 'tOff': t0})
+    print('gövde', name, 'köşe', len(ex), 'üçgen', len(tris_) // 3)
+
+bvariants, brefs, bwts, boffs, buv, btris, bskI, bskW = [], [], [], [], [], [], [], []
+for d in sorted(_glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bodies', '*'))):
+    build_body(os.path.basename(d), d)
+bsec = OrderedDict()
+bsec['refs'] = pad4(array.array('H', brefs).tobytes()); bsec['wts'] = pad4(array.array('f', bwts).tobytes())
+bsec['offs'] = pad4(array.array('f', boffs).tobytes()); bsec['uv'] = pad4(array.array('f', buv).tobytes())
+bsec['skidx'] = pad4(bytes(bskI)); bsec['skwt'] = pad4(bytes(bskW)); bsec['tris'] = pad4(array.array('I', btris).tobytes())
+bh = {'variants': bvariants, 'scale': [[kmap[t_sc[a][0]], kmap[t_sc[a][1]], t_sc[a][2]] for a in 'xyz'], 'offsets': {}}
+off = 0
+for k, b in bsec.items(): bh['offsets'][k] = off; off += len(b)
+bb = padj(json.dumps(bh).encode())
+with open(os.path.join(out, 'bodies.bin'), 'wb') as fo:
+    fo.write(struct.pack('<I', len(bb))); fo.write(bb)
+    for b in bsec.values(): fo.write(b)
+print('bodies.bin', off // 1024, 'KB')
