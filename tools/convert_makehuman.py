@@ -436,6 +436,17 @@ with open(os.path.join(out, 'hair.bin'), 'wb') as fo:
 print('hair.bin', off // 1024, 'KB')
 
 # ---- giysiler -> clothes.bin (saç ile aynı düzen; renkler doku RGB'si, 3 bayt/köşe) ----
+def read_delete(path):
+    out, mode = set(), False
+    for line in open(path):
+        if line.startswith('#') or not line.strip(): continue
+        p = line.split()
+        if p[0] == 'delete_verts': mode = True; continue
+        if p[0] == 'verts': mode = False; continue
+        if not mode or not p[0].lstrip('-').isdigit(): continue
+        if len(p) == 2 and p[1].lstrip('-').isdigit(): out.update(range(int(p[0]), int(p[1]) + 1))
+        elif len(p) == 1: out.add(int(p[0]))
+    return sorted(v for v in out if v < nBody)
 def cloth_meta(name):
     kind = 'shoes' if 'shoes' in name else 'hat' if 'fedora' in name else 'suit' if 'suit' in name else None
     gender = 'male' if name.startswith('male_') else 'female' if name.startswith('female_') else 'unisex'
@@ -478,8 +489,9 @@ def build_cloth(name, folder):
         for j in range(4):
             cskI.append(top[j][0] if j < len(top) else 0); cskW.append(q[j] if j < len(top) else 0)
     t0 = len(ctris) // 3; ctris.extend(tris_)
+    _dels = read_delete(os.path.join(folder, name + '.mhclo'))
     kind, gender = cloth_meta(name)
-    cvariants.append({'kind': kind, 'gender': gender, 'name': name, 'nV': len(order), 'nTri': len(tris_) // 3, 'vOff': base, 'tOff': t0})
+    cvariants.append({'del': _dels, 'kind': kind, 'gender': gender, 'name': name, 'nV': len(order), 'nTri': len(tris_) // 3, 'vOff': base, 'tOff': t0})
     print('giysi', name, kind, gender, 'köşe', len(order), 'üçgen', len(tris_) // 3)
 
 cvariants, crefs, cwts, coffs, ctris, ccols = [], [], [], [], [], []

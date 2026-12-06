@@ -319,6 +319,15 @@ export class View {
   }
   writeIndex() {
     const g = this.geo, ix = g.index.array, H = this.d.hair, CL = this.d.clothes;
+    // Secili kiyafetlerin altindaki vucut ucgenleri gizlenir (bozuk ucgen = gorunmez)
+    const hid = new Set();
+    for (const k of ['suit', 'shoes', 'hat', 'pants']) { const s = this.selC[k]; if (s && s.del) for (const v of s.del) hid.add(v); }
+    const BT = this.d.tris, EP = this.d.expPos;
+    for (let t = 0; t < BT.length; t += 3) {
+      const a = BT[t], b = BT[t + 1], c = BT[t + 2];
+      if (hid.size && hid.has(EP[a]) && hid.has(EP[b]) && hid.has(EP[c])) { ix[t] = ix[t + 1] = ix[t + 2] = a; }
+      else { ix[t] = a; ix[t + 1] = b; ix[t + 2] = c; }
+    }
     let n = this.idxBase;
     for (const k of ['brow', 'lash', 'hair']) {
       const s = this.sel[k]; if (!s) continue;
