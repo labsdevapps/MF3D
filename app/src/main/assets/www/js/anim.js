@@ -285,6 +285,9 @@ function salute(t, m) {
   const target = rig.head['head'].clone().add(new THREE.Vector3(sx * 0.6, 0.25, 0.1));   // kaş/şakak hizası, yüzün dışında
   const { dirU, dirF } = reachDirs(rig, 'R', target, new THREE.Vector3(sx, -2, 0));  // dirsek dışa
   armHand(P, 'R', rig, dirU, dirF, new THREE.Vector3(sx * 0.2, 0.95, 0.2), new THREE.Vector3(0, 0, -1), IDQ);  // parmaklar yukarı-dışa, avuç öne
+  // parmaklar birbirine yakın: işaret ve serçe ters yönde kapanır (yelpaze açısı azalır)
+  const FC = [1, 0.33, -0.33, -1];
+  ['finger2-1_R', 'finger3-1_R', 'finger4-1_R', 'finger5-1_R'].forEach((f, j) => { P[f] = [12 * FC[j], 0, 0]; });
   add(P, 'spine03', 0.8 * b);
   return { P, y: -0.002 * m.legLen * b };
 }
