@@ -190,7 +190,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
       try {
         const ids = CLIPS.filter(c => chosen.has(c.id)).map(c => c.id);
         const buf = await buildGLB(view, ids);
-        const name = `makehuman_${Math.round(body.years())}yas_${body.p.gender < 0.5 ? 'kadin' : 'erkek'}.glb`;
+        const name = `${Math.round(body.years())}yas_${body.p.gender < 0.5 ? 'kadin' : 'erkek'}.glb`;
         toast(await saveGLB(buf, name) + (ids.length ? ` (${ids.length} hareket)` : ' (hareketsiz)'));
       } catch (e) { err(e); } finally { btn.disabled = false; }
     };
