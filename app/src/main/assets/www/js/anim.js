@@ -769,6 +769,38 @@ function sevko(t, m) {
   return { P, y: -Math.min(...dr) - 0.012 * m.legLen * bounce, x: -0.12 * m.legLen * Math.sin(Math.PI * b / 8) };
 }
 
+// ---- Kategori 7: aksiyon ve dövüş ----
+// omurga zincirinin toplam dönüşü (kolların kök dönüşü olarak kullanılır)
+const spineQ = P => { const q = new THREE.Quaternion(); for (let i = 1; i <= 5; i++) q.multiply(eulerQ(P['spine0' + i] || [0, 0, 0])); return q; };
+
+// yumruk - boks (2 sn): guard duruşu, sol jab, sağ cross (kalça-omuz dönüşüyle), guard'a dönüş + yaylanma;
+// sol ayak önde (orthodox), yumruklar çene hizasında, vuruşta avuç aşağı döner, çene içe
+function punch(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, dr = [];
+  const sj = ease01((u - 0.05) / 0.06) - ease01((u - 0.17) / 0.12);
+  const sc = ease01((u - 0.38) / 0.07) - ease01((u - 0.52) / 0.14);
+  const bounce = 0.5 - 0.5 * Math.cos(a * 3);
+  legsIn(P, 8);
+  dr.push(dleg(P, 'L', 22 + 4 * sj, 34 + 6 * sj + 4 * bounce, m, 6));
+  dr.push(dleg(P, 'R', -12 - 2 * sc, 24 + 6 * sc + 4 * bounce, m, 6));
+  const yaw = -20 - 8 * sj + 32 * sc;
+  for (const [n, w] of SPINE_W) { bend(P, n, (10 + 2 * bounce + 3 * sc) * w); add(P, n, 0, yaw * w, 0); }
+  bend(P, 'neck01', -6); add(P, 'head', 0, -0.7 * yaw, 0);
+  const qR = spineQ(P);
+  const [SL, SR] = fk(rig, P, ['upperarm01_L', 'upperarm01_R']);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], Lh = armLen(rig, k), S0 = k === 'L' ? SL : SR, e = k === 'L' ? sj : sc;
+    const guard = S0.clone().add(V3(-sx * (k === 'L' ? 0.30 : 0.35) * Lh, 0.18 * Lh, (k === 'L' ? 0.50 : 0.40) * Lh));
+    const ext = S0.clone().add(V3(-sx * 0.10 * Lh, 0.02 * Lh, 0.98 * Lh));
+    const { dirU, dirF } = reachDirs(rig, k, guard.lerp(ext, e), V3(sx * 0.5, -1, -0.1), S0);
+    const H = V3(-sx * 0.15, 0.6, 0.8).lerp(V3(0, 0.02, 1), e);
+    const N = V3(-sx, 0.2, 0.1).lerp(V3(0, -1, 0), e);                 // guard'da avuç yüze, vuruşta aşağı
+    armHand(P, k, rig, dirU, dirF, H, handN(k, N), qR);
+    grip(P, k, rig, 1); curl(P, k, rig, 1, [-25, 0, 0], 50);            // sıkı yumruk, başparmak yumruğun üstünde
+  }
+  return { P, y: -Math.min(...dr) };
+}
+
 export const CATEGORIES = [
   { id: 'temel', name: '1. Temel hareketler' },
   { id: 'durus', name: '2. Duruşlar' },
@@ -776,6 +808,7 @@ export const CATEGORIES = [
   { id: 'govde', name: '4. Gövde ve nesne' },
   { id: 'ifade', name: '5. İfade' },
   { id: 'dans', name: '6. Dans' },
+  { id: 'dovus', name: '7. Aksiyon ve dövüş' },
 ];
 // dur: döngü süresi (sn)
 export const CLIPS = [
@@ -811,6 +844,7 @@ export const CLIPS = [
   { id: 'halay', name: 'Halay (Delilo)', cat: 'dans', dur: 3.2, fn: halay },
   { id: 'horon', name: 'Horon', cat: 'dans', dur: 1.6, fn: horon },
   { id: 'sevko', name: 'Şevko halayı', cat: 'dans', dur: 2.4, fn: sevko },
+  { id: 'yumruk', name: 'Yumruk', cat: 'dovus', dur: 2, fn: punch },
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
