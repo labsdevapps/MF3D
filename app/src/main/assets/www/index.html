@@ -37,7 +37,8 @@ select{width:100%;margin:4px 0;padding:10px;border-radius:8px;border:1px solid #
 textarea{width:100%;margin:6px 0;padding:10px;border-radius:8px;border:1px solid #3a424d;background:#1c2128;color:#e6e9ee;font:16px system-ui,sans-serif;resize:none}
 .hint{color:var(--mut);font-size:12px;margin:4px 0}
 #applyChar{width:100%;margin:6px 0 4px;padding:12px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:15px}
-#applyChar:disabled{opacity:.6}
+#applyChar:disabled,#randomChar:disabled{opacity:.6}
+#randomChar{width:100%;margin:0 0 8px;padding:12px;border:1px solid #4f8cff;border-radius:10px;background:#303b4b;color:#eaf1ff;font-size:15px}
 </style>
 </head>
 <body>
@@ -51,6 +52,7 @@ textarea{width:100%;margin:6px 0;padding:10px;border-radius:8px;border:1px solid
   <div class="row" id="aiRow"><button data-ai="claude">Claude</button><button data-ai="chatgpt">ChatGPT</button><button data-ai="gemini">Gemini</button></div>
   <div class="hint">1) Bir yapay zekâ butonuna bas: hazır metin uygulamaya gelir, Gönder'e bas. 2) Gelen cevabı kopyala. 3) Buraya dönüp aşağıdaki butona bas.</div>
   <button id="applyChar">Cevabı panodan yapıştır ve karakteri oluştur</button>
+  <button id="randomChar">✦ Güzel rastgele karakter oluştur</button>
   <label>Yaş <span id="yearsOut"></span></label><input id="age" type="range" min="1" max="90" value="30">
   <label>Cinsiyet <span>kadın ↔ erkek</span></label><input id="gender" type="range" min="0" max="100" value="50">
   <label>Kilo</label><input id="weight" type="range" min="0" max="100" value="50">
