@@ -307,19 +307,63 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
     const vary = (base, spread, min = -100, max = 100) => Math.max(min, Math.min(max, base + randomInt(-spread, spread)));
     const RANDOM_ARCHETYPES = [
-      { gender: 0, muscle: 34, weight: 43, height: 101, face: { eyesize: 10, eyeopen: 8, eyetilt: 5, brow: 4, mouthw: 7, lips: 9, cheek: 8 } },
-      { gender: 100, muscle: 58, weight: 49, height: 104, face: { brow: -4, nosewidth: 3, mouthw: 4, chinw: 8, chinfwd: 7 } },
-      { gender: 0, muscle: 42, weight: 51, height: 98, face: { eyesize: 5, eyeopen: 5, nosesize: 3, mouthw: 5, lips: 6, cheek: 4 } },
-      { gender: 100, muscle: 72, weight: 46, height: 106, face: { brow: -7, nosewidth: 5, chinw: 9, chinfwd: 9, headw: 3 } },
-      { gender: 0, muscle: 38, weight: 40, height: 103, face: { eyesize: 12, eyeopen: 10, eyedist: 4, eyetilt: 8, lips: 12, cheek: 10, chinw: -4 } },
-      { gender: 100, muscle: 48, weight: 55, height: 100, face: { eyesize: 3, brow: 1, nosesize: 2, mouthw: 6, chinw: 5 } }
+      { gender: 0, ageMin: 7, ageMax: 12, muscle: 32, weight: 40, height: 96, face: { eyesize: 10, eyeopen: 8, eyetilt: 5, brow: 4, mouthw: 7, lips: 9, cheek: 8 } },
+      { gender: 100, ageMin: 8, ageMax: 13, muscle: 45, weight: 45, height: 98, face: { brow: -4, nosewidth: 3, mouthw: 4, chinw: 8, chinfwd: 7 } },
+      { gender: 0, ageMin: 14, ageMax: 19, muscle: 36, weight: 42, height: 99, face: { eyesize: 5, eyeopen: 5, nosesize: 3, mouthw: 5, lips: 6, cheek: 4 } },
+      { gender: 100, ageMin: 15, ageMax: 19, muscle: 55, weight: 48, height: 103, face: { brow: -7, nosewidth: 5, chinw: 9, chinfwd: 9, headw: 3 } },
+      { gender: 0, ageMin: 21, ageMax: 29, muscle: 34, weight: 43, height: 101, face: { eyesize: 10, eyeopen: 8, eyetilt: 5, brow: 4, mouthw: 7, lips: 9, cheek: 8 } },
+      { gender: 100, ageMin: 22, ageMax: 30, muscle: 60, weight: 50, height: 105, face: { brow: -4, nosewidth: 3, mouthw: 4, chinw: 8, chinfwd: 7 } },
+      { gender: 0, ageMin: 30, ageMax: 39, muscle: 43, weight: 52, height: 99, face: { eyesize: 5, eyeopen: 5, nosesize: 3, mouthw: 5, lips: 6, cheek: 4 } },
+      { gender: 100, ageMin: 31, ageMax: 40, muscle: 50, weight: 56, height: 101, face: { brow: -7, nosewidth: 5, chinw: 9, chinfwd: 9, headw: 3 } },
+      { gender: 0, ageMin: 40, ageMax: 49, muscle: 38, weight: 48, height: 98, face: { eyesize: 3, eyeopen: -8, eyedist: -6, eyetilt: -7, brow: 10, nosesize: 12, nosewidth: 10, mouthw: -8, lips: -6, chinw: 12, cheek: -10, headw: 8 } },
+      { gender: 100, ageMin: 41, ageMax: 50, muscle: 54, weight: 58, height: 102, face: { brow: -4, nosewidth: 3, mouthw: 4, chinw: 8, chinfwd: 7 } },
+      { gender: 0, ageMin: 65, ageMax: 78, muscle: 30, weight: 54, height: 96, face: { eyesize: 3, eyeopen: -8, eyedist: -6, eyetilt: -7, brow: 10, nosesize: 12, nosewidth: 10, mouthw: -8, lips: -6, chinw: 12, cheek: -10, headw: 8 } },
+      { gender: 100, ageMin: 66, ageMax: 80, muscle: 38, weight: 58, height: 99, face: { brow: -7, nosewidth: 5, chinw: 9, chinfwd: 9, headw: 3 } },
+      { gender: 0, ageMin: 75, ageMax: 90, muscle: 25, weight: 62, height: 94, face: { eyesize: 5, eyeopen: 5, nosesize: 3, mouthw: 5, lips: 6, cheek: 4 } },
+      { gender: 100, ageMin: 76, ageMax: 90, muscle: 32, weight: 64, height: 97, face: { brow: -4, nosewidth: 3, mouthw: 4, chinw: 8, chinfwd: 7 } },
+      { gender: 0, ageMin: 50, ageMax: 64, muscle: 42, weight: 58, height: 97, face: { eyesize: 3, eyeopen: -8, eyedist: -6, eyetilt: -7, brow: 10, nosesize: 12, nosewidth: 10, mouthw: -8, lips: -6, chinw: 12, cheek: -10, headw: 8 } },
+      { gender: 100, ageMin: 51, ageMax: 64, muscle: 48, weight: 60, height: 100, face: { brow: -7, nosewidth: 5, chinw: 9, chinfwd: 9, headw: 3 } },
+      { gender: 0, ageMin: 20, ageMax: 28, muscle: 55, weight: 48, height: 105, face: { eyesize: 10, eyeopen: 8, eyetilt: 5, brow: 4, mouthw: 7, lips: 9, cheek: 8 } },
+      { gender: 100, ageMin: 20, ageMax: 29, muscle: 78, weight: 43, height: 108, face: { brow: -7, nosewidth: 5, chinw: 9, chinfwd: 9, headw: 3 } },
+      { gender: 0, ageMin: 25, ageMax: 35, muscle: 28, weight: 38, height: 103, face: { eyesize: 5, eyeopen: 5, nosesize: 3, mouthw: 5, lips: 6, cheek: 4 } },
+      { gender: 100, ageMin: 27, ageMax: 37, muscle: 42, weight: 62, height: 98, face: { brow: -4, nosewidth: 3, mouthw: 4, chinw: 8, chinfwd: 7 } },
+      { gender: 0, ageMin: 35, ageMax: 45, muscle: 60, weight: 66, height: 96, face: { eyesize: 3, eyeopen: -8, eyedist: -6, eyetilt: -7, brow: 10, nosesize: 12, nosewidth: 10, mouthw: -8, lips: -6, chinw: 12, cheek: -10, headw: 8 } },
+      { gender: 100, ageMin: 36, ageMax: 46, muscle: 35, weight: 42, height: 104, face: { brow: -7, nosewidth: 5, chinw: 9, chinfwd: 9, headw: 3 } },
+      { gender: 0, ageMin: 45, ageMax: 55, muscle: 48, weight: 57, height: 100, face: { eyesize: 5, eyeopen: 5, nosesize: 3, mouthw: 5, lips: 6, cheek: 4 } },
+      { gender: 100, ageMin: 45, ageMax: 55, muscle: 65, weight: 52, height: 106, face: { brow: -4, nosewidth: 3, mouthw: 4, chinw: 8, chinfwd: 7 } },
+      { gender: 0, ageMin: 55, ageMax: 65, muscle: 25, weight: 48, height: 94, face: { eyesize: 3, eyeopen: -8, eyedist: -6, eyetilt: -7, brow: 10, nosesize: 12, nosewidth: 10, mouthw: -8, lips: -6, chinw: 12, cheek: -10, headw: 8 } },
+      { gender: 100, ageMin: 55, ageMax: 65, muscle: 28, weight: 50, height: 97, face: { brow: -7, nosewidth: 5, chinw: 9, chinfwd: 9, headw: 3 } },
+      { gender: 0, ageMin: 6, ageMax: 10, muscle: 42, weight: 46, height: 94, face: { eyesize: 10, eyeopen: 8, eyetilt: 5, brow: 4, mouthw: 7, lips: 9, cheek: 8 } },
+      { gender: 100, ageMin: 10, ageMax: 14, muscle: 52, weight: 49, height: 97, face: { brow: -4, nosewidth: 3, mouthw: 4, chinw: 8, chinfwd: 7 } },
+      { gender: 0, ageMin: 11, ageMax: 15, muscle: 30, weight: 38, height: 96, face: { eyesize: 5, eyeopen: 5, nosesize: 3, mouthw: 5, lips: 6, cheek: 4 } },
+      { gender: 100, ageMin: 12, ageMax: 16, muscle: 65, weight: 55, height: 100, face: { brow: -7, nosewidth: 5, chinw: 9, chinfwd: 9, headw: 3 } },
+      { gender: 0, ageMin: 16, ageMax: 20, muscle: 48, weight: 50, height: 101, face: { eyesize: 3, eyeopen: -8, eyedist: -6, eyetilt: -7, brow: 10, nosesize: 12, nosewidth: 10, mouthw: -8, lips: -6, chinw: 12, cheek: -10, headw: 8 } },
+      { gender: 100, ageMin: 17, ageMax: 21, muscle: 40, weight: 43, height: 103, face: { brow: -4, nosewidth: 3, mouthw: 4, chinw: 8, chinfwd: 7 } },
+      { gender: 0, ageMin: 22, ageMax: 32, muscle: 70, weight: 58, height: 106, face: { eyesize: 10, eyeopen: 8, eyetilt: 5, brow: 4, mouthw: 7, lips: 9, cheek: 8 } },
+      { gender: 100, ageMin: 24, ageMax: 34, muscle: 30, weight: 36, height: 102, face: { brow: -7, nosewidth: 5, chinw: 9, chinfwd: 9, headw: 3 } },
+      { gender: 0, ageMin: 32, ageMax: 42, muscle: 32, weight: 62, height: 95, face: { eyesize: 5, eyeopen: 5, nosesize: 3, mouthw: 5, lips: 6, cheek: 4 } },
+      { gender: 100, ageMin: 33, ageMax: 43, muscle: 82, weight: 55, height: 109, face: { brow: -7, nosewidth: 5, chinw: 9, chinfwd: 9, headw: 3 } },
+      { gender: 0, ageMin: 42, ageMax: 52, muscle: 50, weight: 44, height: 104, face: { eyesize: 3, eyeopen: -8, eyedist: -6, eyetilt: -7, brow: 10, nosesize: 12, nosewidth: 10, mouthw: -8, lips: -6, chinw: 12, cheek: -10, headw: 8 } },
+      { gender: 100, ageMin: 43, ageMax: 53, muscle: 44, weight: 66, height: 96, face: { brow: -4, nosewidth: 3, mouthw: 4, chinw: 8, chinfwd: 7 } },
+      { gender: 0, ageMin: 52, ageMax: 62, muscle: 35, weight: 64, height: 95, face: { eyesize: 10, eyeopen: 8, eyetilt: 5, brow: 4, mouthw: 7, lips: 9, cheek: 8 } },
+      { gender: 100, ageMin: 53, ageMax: 63, muscle: 70, weight: 46, height: 108, face: { brow: -7, nosewidth: 5, chinw: 9, chinfwd: 9, headw: 3 } },
+      { gender: 0, ageMin: 62, ageMax: 72, muscle: 55, weight: 52, height: 101, face: { eyesize: 5, eyeopen: 5, nosesize: 3, mouthw: 5, lips: 6, cheek: 4 } },
+      { gender: 100, ageMin: 63, ageMax: 73, muscle: 58, weight: 60, height: 103, face: { brow: -4, nosewidth: 3, mouthw: 4, chinw: 8, chinfwd: 7 } },
+      { gender: 0, ageMin: 70, ageMax: 82, muscle: 20, weight: 70, height: 92, face: { eyesize: 3, eyeopen: -8, eyedist: -6, eyetilt: -7, brow: 10, nosesize: 12, nosewidth: 10, mouthw: -8, lips: -6, chinw: 12, cheek: -10, headw: 8 } },
+      { gender: 100, ageMin: 70, ageMax: 82, muscle: 24, weight: 68, height: 95, face: { brow: -7, nosewidth: 5, chinw: 9, chinfwd: 9, headw: 3 } },
+      { gender: 0, ageMin: 18, ageMax: 25, muscle: 45, weight: 55, height: 97, face: { eyesize: 10, eyeopen: 8, eyetilt: 5, brow: 4, mouthw: 7, lips: 9, cheek: 8 } },
+      { gender: 100, ageMin: 19, ageMax: 26, muscle: 68, weight: 47, height: 107, face: { brow: -4, nosewidth: 3, mouthw: 4, chinw: 8, chinfwd: 7 } },
+      { gender: 0, ageMin: 28, ageMax: 38, muscle: 25, weight: 35, height: 105, face: { eyesize: 5, eyeopen: 5, nosesize: 3, mouthw: 5, lips: 6, cheek: 4 } },
+      { gender: 100, ageMin: 29, ageMax: 39, muscle: 35, weight: 70, height: 94, face: { brow: -7, nosewidth: 5, chinw: 9, chinfwd: 9, headw: 3 } },
+      { gender: 0, ageMin: 38, ageMax: 48, muscle: 75, weight: 60, height: 108, face: { eyesize: 3, eyeopen: -8, eyedist: -6, eyetilt: -7, brow: 10, nosesize: 12, nosewidth: 10, mouthw: -8, lips: -6, chinw: 12, cheek: -10, headw: 8 } },
+      { gender: 100, ageMin: 39, ageMax: 49, muscle: 25, weight: 38, height: 100, face: { brow: -4, nosewidth: 3, mouthw: 4, chinw: 8, chinfwd: 7 } }
     ];
     const randomColor = list => randomPick(list);
     $('#randomChar').onclick = async () => {
       const btn = $('#randomChar'); btn.disabled = true;
       try {
         const base = randomPick(RANDOM_ARCHETYPES);
-        const genderValue = Math.random() < 0.5 ? 0 : 100;
+        const genderValue = base.gender;
         const gender = genderValue >= 50 ? 'male' : 'female';
         const clothing = kind => {
           const list = data.clothes.variants.filter(v => v.kind === kind && (v.gender === gender || v.gender === 'unisex'));
@@ -339,10 +383,10 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
         }
         const hat = Math.random() < 0.22 ? clothing('hat') : 'none';
         const o = {
-          age: randomInt(21, 58), gender: genderValue,
+          age: randomInt(base.ageMin, base.ageMax), gender: genderValue,
           weight: vary(base.weight, 10, 30, 68), muscle: vary(base.muscle, 13, 20, 88),
           height: vary(base.height, 6, 94, 108), race,
-          body: base.muscle > 68 && Math.random() < 0.55 ? 'muscle' : 'standard',
+          body: base.ageMin >= 18 && base.ageMax <= 60 && base.muscle > 68 && Math.random() < 0.55 ? 'muscle' : 'standard',
           eye: randomColor(Object.keys(EYE_COLORS)), hair,
           hair_color: hairColor, brow_color: hairColor === 'red' ? 'brown' : hairColor,
           face, suit: clothing('suit'), suit_color: randomColor(['black', 'gray', 'red', 'pink', 'blue', 'green', 'brown']),
