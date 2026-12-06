@@ -427,7 +427,7 @@ print('hair.bin', off // 1024, 'KB')
 
 # ---- giysiler -> clothes.bin (saç ile aynı düzen; renkler doku RGB'si, 3 bayt/köşe) ----
 def cloth_meta(name):
-    kind = 'shoes' if 'shoes' in name else 'suit' if 'suit' in name else None
+    kind = 'shoes' if 'shoes' in name else 'hat' if 'fedora' in name else 'suit' if 'suit' in name else None
     gender = 'male' if name.startswith('male_') else 'female' if name.startswith('female_') else 'unisex'
     return kind, gender
 

@@ -39,17 +39,17 @@ function mark(row, key) {
   document.querySelectorAll(row + ' button').forEach(b => b.classList.toggle('on', b.dataset.k === key));
 }
 // Giysi seçicileri: cinsiyet kaydırıcısına göre (erkek / kadın) + unisex giysiler
-const CLOTH_NAMES = { male_casualsuit01: 'Günlük takım 01', male_casualsuit02: 'Günlük takım 02', male_casualsuit03: 'Günlük takım 03', male_casualsuit04: 'Günlük takım 04', male_casualsuit05: 'Günlük takım 05', male_worksuit01: 'İş takımı 01', male_elegantsuit01: 'Şık takım 01', shoes02: 'Ayakkabı 02', shoes03: 'Ayakkabı 03', shoes04: 'Ayakkabı 04', shoes05: 'Ayakkabı 05', shoes06: 'Ayakkabı 06', female_casualsuit01: 'Kadın takım 01', female_casualsuit02: 'Kadın takım 02', male_casualsuit06: 'Günlük takım 06', male_shoes01: 'Erkek ayakkabı 01' };
+const CLOTH_NAMES = { female_elegantsuit01: 'Kadın şık takım 01', female_sportsuit01: 'Kadın spor takım 01', fedora_cocked: 'Fötr şapka (eğik)', fedora01: 'Fötr şapka 01', male_casualsuit01: 'Günlük takım 01', male_casualsuit02: 'Günlük takım 02', male_casualsuit03: 'Günlük takım 03', male_casualsuit04: 'Günlük takım 04', male_casualsuit05: 'Günlük takım 05', male_worksuit01: 'İş takımı 01', male_elegantsuit01: 'Şık takım 01', shoes02: 'Ayakkabı 02', shoes03: 'Ayakkabı 03', shoes04: 'Ayakkabı 04', shoes05: 'Ayakkabı 05', shoes06: 'Ayakkabı 06', female_casualsuit01: 'Kadın takım 01', female_casualsuit02: 'Kadın takım 02', male_casualsuit06: 'Günlük takım 06', male_shoes01: 'Erkek ayakkabı 01' };
 let clothSide = null;
 function fillCloth(force = false) {
   const side = body.p.gender >= 0.5 ? 'male' : 'female';
   if (side === clothSide && !force) return;
   clothSide = side;
-  for (const [kind, id] of [['suit', 'suitSel'], ['shoes', 'shoeSel']]) {
+  for (const [kind, id] of [['suit', 'suitSel'], ['shoes', 'shoeSel'], ['hat', 'hatSel']]) {
     const sel = $('#' + id), prev = sel.value;
     const list = view.d.clothes.variants.filter(v => v.kind === kind && (v.gender === 'unisex' || v.gender === side));
     sel.innerHTML = '<option value="">Yok</option>' + list.map(v => `<option value="${v.name}">${CLOTH_NAMES[v.name] || v.name}</option>`).join('');
-    const pick = list.some(v => v.name === prev) ? prev : (list[0] ? list[0].name : '');
+    const pick = list.some(v => v.name === prev) ? prev : (kind !== 'hat' && list[0] ? list[0].name : '');
     sel.value = pick; view.setCloth(kind, pick || null);
   }
 }
@@ -117,6 +117,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     $('#faceFocus').onclick = () => view.focusFace();
     $('#suitSel').onchange = e => view.setCloth('suit', e.target.value || null);
     $('#shoeSel').onchange = e => view.setCloth('shoes', e.target.value || null);
+    $('#hatSel').onchange = e => view.setCloth('hat', e.target.value || null);
     setEye('brown');
     // hareket listesi (kategorilere göre)
     const box = $('#animBox'), chosen = new Set();
