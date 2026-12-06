@@ -1067,6 +1067,139 @@ function faint(t, m) {
   return { P, y: groundY(P, th, rig), z: -0.20 * m.legLen * wF * (1 - wT), rootRot: [th, 0, 0] };
 }
 
+// ---- Kategori 9: günlük ve sosyal etkileşim ----
+// rahat duruş bacakları
+const standLegs = (P, m) => { legsIn(P, 8); dleg(P, 'L', 4, 8, m, 0); dleg(P, 'R', -2, 6, m, 0); };
+
+// kapı açma / kapama (4 sn): sağ el kolu tutar, çekerek açar (bir adım geri, gövde geriye); sonra elini kapıya koyup itip kapatır
+function door(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, k = 'R', sx = S.R;
+  const vA = (u - 0.04) / 0.44, vB = (u - 0.52) / 0.44;
+  const env = v => ease01(v / 0.2) - ease01((v - 0.85) / 0.15);
+  const rA = env(vA), rB = env(vB);
+  const pull = ease01((vA - 0.25) / 0.35) * (1 - ease01((vA - 0.8) / 0.15));
+  const push = ease01((vB - 0.25) / 0.35) * (1 - ease01((vB - 0.8) / 0.15));
+  const gr = ease01((vA - 0.05) / 0.10) - ease01((vA - 0.70) / 0.10) + ease01((vB - 0.05) / 0.10) - ease01((vB - 0.70) / 0.10);
+  const zb = ease01((u - 0.18) / 0.20) - ease01((u - 0.62) / 0.25);
+  legsIn(P, 8);
+  dleg(P, 'L', 4, 10 + 8 * zb, m, 0);
+  dleg(P, 'R', -2 - 10 * zb, 8 + 14 * zb, m, 0);
+  torso(P, 3 + 6 * rA + 6 * rB - 14 * pull, 0, 0);
+  bend(P, 'neck01', 6 * Math.max(rA, rB));
+  const qR = spineQ(P);
+  const [S0] = fk(rig, P, ['upperarm01_R']), Lh = armLen(rig, k);
+  const restT = S0.clone().add(V3(sx * 0.10 * Lh, -0.98 * Lh, 0.10 * Lh));
+  const posA = S0.clone().add(V3(sx * 0.25 * pull * Lh, -0.55 * Lh, (0.65 - 0.35 * pull) * Lh));
+  const posB = S0.clone().add(V3(sx * 0.20 * (1 - push) * Lh, -0.50 * Lh, (0.30 + 0.40 * push) * Lh));
+  const T = restT.lerp(posA, rA).lerp(posB, rB), r = Math.max(rA, rB);
+  const H = V3(-sx * 0.2, -1, 0.1).lerp(V3(-sx * 0.2, 0, 1), r), N = V3(-sx, 0, 0).lerp(V3(0, -1, 0), r);
+  const { dirU, dirF } = reachDirs(rig, k, T, V3(sx * 0.5, -1, -0.1), S0);
+  armHand(P, k, rig, dirU, dirF, H, handN(k, N), qR);
+  grip(P, k, rig, 0.9 * cl01(gr));
+  const hl = HANG(1);
+  armChain(P, 'L', rig, hl.U, hl.F, qR);
+  return { P, y: groundY(P, 0, rig), z: -0.10 * m.legLen * zb };
+}
+
+// telefon / tablet kullanma (5 sn): iki el göğüs önünde cihazı tutar, baş eğik ekrana bakar, başparmaklar kaydırır; ara sıra cihazı kaldırıp bakar
+function phone(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, b = Math.sin(a), lift = bump(u, 0.58, 0.12);
+  standLegs(P, m);
+  torso(P, 6 - 4 * lift + 0.6 * b, 0);
+  bend(P, 'neck01', 18 - 16 * lift); bend(P, 'head', 8 - 6 * lift); add(P, 'head', 0, 3 * Math.sin(a * 2), 0);
+  face(P, rig, { smile: 0.2 });
+  const qR = spineQ(P);
+  const [SL, SR] = fk(rig, P, ['upperarm01_L', 'upperarm01_R']);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], Lh = armLen(rig, k), S0 = k === 'L' ? SL : SR;
+    const T = V3(sx * 0.07, S0.y - 0.38 * Lh + 0.16 * Lh * lift + 0.004 * Lh * b, S0.z + 0.55 * Lh * (1 + 0.15 * lift));
+    const { dirU, dirF } = reachDirs(rig, k, T, V3(sx * 0.4, -1, 0), S0);
+    armHand(P, k, rig, dirU, dirF, V3(-sx * 0.15, 0.5, 0.85), handN(k, V3(-sx * 0.3, 0.9, 0.3)), qR);
+    grip(P, k, rig, 0.35);
+    curl(P, k, rig, 1, [10 + 18 * (0.5 + 0.5 * Math.sin(a * 5 + (k === 'L' ? 0 : 1.5))), 0, 0]);   // başparmak ekranda kayar
+  }
+  return { P, y: groundY(P, 0, rig) };
+}
+
+// eşya taşıma (1,2 sn): yürürken iki elle göğüs-karın önünde kutu taşır; gövde hafif geriye yaslanır, adımlar kısa, eller kutunun iki yanında
+function carry(t, m) {
+  const rig = m.rig, a = TAU * (t % 1);
+  const r = gait(t, m, { armAdd: 28, thigh: 24, knee0: 5, knee: 36, arm: 0, elbow: 0, elbowV: 0, inward: 0, roll: 0, legIn: 9,
+    lean: -6, twist: 3, sway: 1, bob: -0.016, swayX: 0.008 });
+  const P = r.P, qR = spineQ(P);
+  const [SL, SR] = fk(rig, P, ['upperarm01_L', 'upperarm01_R']);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], Lh = armLen(rig, k), S0 = k === 'L' ? SL : SR;
+    const T = V3(sx * 0.16, S0.y - 0.62 * Lh + 0.01 * Lh * Math.cos(2 * a), S0.z + 0.62 * Lh);
+    const { dirU, dirF } = reachDirs(rig, k, T, V3(sx * 0.8, -0.6, -0.2), S0);
+    armHand(P, k, rig, dirU, dirF, V3(0, -0.1, 1), handN(k, V3(-sx, 0.1, 0)), qR);
+    grip(P, k, rig, 0.25);
+  }
+  return { P, y: r.y, x: r.x };
+}
+
+// baş sallama (4 sn): önce "evet" (üç kez yukarı-aşağı, hafif gülümseme), sonra "hayır" (üç kez yana)
+function nodHead(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const v1 = u / 0.5, v2 = (u - 0.5) / 0.5;
+  const yes = u < 0.5 ? Math.sin(TAU * 3 * v1) * Math.sin(Math.PI * v1) : 0;
+  const no = u >= 0.5 ? Math.sin(TAU * 3 * v2) * Math.sin(Math.PI * v2) : 0;
+  const yEnv = u < 0.5 ? Math.sin(Math.PI * v1) : 0;
+  standLegs(P, m);
+  torso(P, 3 + 1.2 * yes, 0, 0);
+  bend(P, 'neck01', 9 * yes); bend(P, 'head', 7 * yes);
+  add(P, 'neck01', 0, 12 * no, 0); add(P, 'head', 0, 10 * no, 0);
+  face(P, rig, { smile: 0.35 * yEnv });
+  const qR = spineQ(P);
+  for (const k of ['L', 'R']) { const h = HANG(S[k]); armChain(P, k, rig, h.U, h.F, qR); }
+  return { P, y: groundY(P, 0, rig) };
+}
+
+// omuz silkme (2,4 sn): omuzlar kalkar, dirsekler yana açılır, avuçlar yukarı, baş hafif yana, ağız köşeleri aşağı, sonra gevşer
+function shrug(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const s = ease01((u - 0.15) / 0.12) - ease01((u - 0.60) / 0.20);
+  standLegs(P, m);
+  torso(P, 3 - 2 * s, 0, 0);
+  bend(P, 'neck01', 4 * s); add(P, 'head', 0, 0, 6 * s);
+  face(P, rig, { smile: -0.6 * s, brow: 0.3 * s });
+  const qR = spineQ(P);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], h = HANG(sx);
+    add(P, 'clavicle_' + k, 0, 0, -S[k] * 10 * s);
+    armHand(P, k, rig, h.U.clone().lerp(V3(sx * 0.35, -0.85, 0.15), s), h.F.clone().lerp(V3(sx * 0.7, -0.2, 0.6), s),
+      V3(-sx * 0.2, -1, 0.1).lerp(V3(sx * 0.3, 0, 1), s), handN(k, V3(-sx, 0, 0).lerp(V3(0, 1, 0), s)), qR);
+    grip(P, k, rig, 0.1 * s);
+  }
+  return { P, y: groundY(P, 0, rig) };
+}
+
+// saat bakma / esneme (5 sn): sol bileği göğüs önüne kaldırıp saate bakar; sonra kollar yukarı gerilir, baş geriye, ağız geniş açılır, gözler kapanır
+function watchYawn(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const w = ease01((u - 0.03) / 0.12) - ease01((u - 0.40) / 0.10);
+  const ys = ease01((u - 0.52) / 0.15) - ease01((u - 0.80) / 0.12);
+  standLegs(P, m);
+  torso(P, 3 + 4 * w - 10 * ys, 0, 0);
+  bend(P, 'neck01', 14 * w - 12 * ys); bend(P, 'head', 6 * w - 8 * ys);
+  face(P, rig, { jaw: 28 * ys, brow: 0.4 * ys, lid: 0.8 * ys });
+  const qR = spineQ(P);
+  const [SL] = fk(rig, P, ['upperarm01_L']);
+  const hR = HANG(S.R);
+  armChain(P, 'R', rig, hR.U.clone().lerp(V3(S.R * 0.5, 1, 0.1), ys), hR.F.clone().lerp(V3(S.R * 0.3, 1, 0.15), ys), qR);
+  grip(P, 'R', rig, 0.8 * ys);
+  const sx = S.L, Lh = armLen(rig, 'L');
+  const restT = SL.clone().add(V3(sx * 0.10 * Lh, -0.98 * Lh, 0.10 * Lh));
+  const watchT = SL.clone().add(V3(-sx * 0.35 * Lh, -0.30 * Lh, 0.55 * Lh));
+  const { dirU, dirF } = reachDirs(rig, 'L', restT.lerp(watchT, w), V3(sx * 0.5, -1, 0), SL);
+  const U = dirU.clone().normalize().lerp(V3(sx * 0.5, 1, 0.1).normalize(), ys), F = dirF.clone().normalize().lerp(V3(sx * 0.3, 1, 0.15).normalize(), ys);
+  const H = V3(-sx * 0.2, -1, 0.1).lerp(V3(-sx * 0.9, 0.1, 0.3), w).lerp(V3(sx * 0.3, 1, 0.2), ys);
+  const N = V3(-sx, 0, 0).lerp(V3(0, -1, -0.1), w).lerp(V3(0, 0, 1), ys);
+  armHand(P, 'L', rig, U, F, H, handN('L', N), qR);
+  grip(P, 'L', rig, 0.8 * ys);
+  return { P, y: groundY(P, 0, rig) };
+}
+
 export const CATEGORIES = [
   { id: 'temel', name: '1. Temel hareketler' },
   { id: 'durus', name: '2. Duruşlar' },
@@ -1076,6 +1209,7 @@ export const CATEGORIES = [
   { id: 'dans', name: '6. Dans' },
   { id: 'dovus', name: '7. Aksiyon ve dövüş' },
   { id: 'tepki', name: '8. Tepki ve hasar' },
+  { id: 'gunluk', name: '9. Günlük ve sosyal etkileşim' },
 ];
 // dur: döngü süresi (sn)
 export const CLIPS = [
@@ -1122,6 +1256,12 @@ export const CLIPS = [
   { id: 'tokezle', name: 'Tökezleme', cat: 'tepki', dur: 2, fn: stumble },
   { id: 'irkilme', name: 'İrkilme (Korku / Sıçrama)', cat: 'tepki', dur: 1.6, fn: startle },
   { id: 'bayilma', name: 'Bayılma / Yıkılma', cat: 'tepki', dur: 7, fn: faint },
+  { id: 'kapi', name: 'Kapı açma / Kapama', cat: 'gunluk', dur: 4, fn: door },
+  { id: 'telefon', name: 'Telefon / Tablet kullanma', cat: 'gunluk', dur: 5, fn: phone },
+  { id: 'tasima', name: 'Eşya taşıma', cat: 'gunluk', dur: 1.2, fn: carry },
+  { id: 'bassalla', name: 'Baş sallama (Evet / Hayır)', cat: 'gunluk', dur: 4, fn: nodHead },
+  { id: 'omuz', name: 'Omuz silkme', cat: 'gunluk', dur: 2.4, fn: shrug },
+  { id: 'saat', name: 'Saat bakma / Esneme', cat: 'gunluk', dur: 5, fn: watchYawn },
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
