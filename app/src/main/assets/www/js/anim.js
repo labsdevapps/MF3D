@@ -607,7 +607,7 @@ function salsa(t, m) {
   hipTwist(P, hy, hr);
   add(P, 'head', 0, -hy * 0.2, 0);
   const qY = eulerQ([0, hy * 0.3, 0]);
-  armChain(P, 'L', rig, V3(0.3, -0.9, 0.1), V3(-0.5, 0.1 + 0.1 * Math.sin(a * 2), 1), qY);
+  armChain(P, 'L', rig, V3(0.55, -0.8, 0.1), V3(-0.2, 0.1 + 0.1 * Math.sin(a * 2), 1), qY);
   armChain(P, 'R', rig, V3(-0.5, 0.5, 0.1), V3(0.4 * Math.sin(a * 2), 0.8, 0.4 * Math.cos(a * 2)), qY);
   return { P, y: -Math.min(...dr), rootRot: [0, hy, hr] };
 }
