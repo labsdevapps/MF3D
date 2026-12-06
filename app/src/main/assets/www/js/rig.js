@@ -39,5 +39,6 @@ export class Rig {
     this.legLen = y('upperleg01_L') - y('foot_L');
     this.thigh = H['upperleg01_L'].distanceTo(H['lowerleg01_L']);
     this.rootPos = this.root.position.clone();
+    this.ground = Math.min(...Array.from({ length: tp.length / 3 }, (_, i) => tp[i * 3 + 1]));
   }
 }

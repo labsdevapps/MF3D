@@ -54,23 +54,71 @@ const walk = (t, m) => gait(t, m, { armAdd: 28, thigh: 28, knee0: 5, knee: 42, a
 const run = (t, m) => gait(t, m, { armAdd: 40, thigh: 48, knee0: 12, knee: 85, arm: 38, elbow: 70, elbowV: 15, inward: 62,
   lean: 11, twist: 10, sway: 1.5, bob: -0.04, swayX: 0.006 });
 
+// zıplama: çömel -> havalan -> in -> çömel (1.2 sn)
+const bump = (u, c, h) => Math.abs(u - c) < h ? 0.5 * (1 + Math.cos(Math.PI * (u - c) / h)) : 0;
+function jump(t, m) {
+  const P = {}, u = t % 1;
+  const sq = Math.max(bump(u, 0.2, 0.18), bump(u, 0.82, 0.14));
+  const air = u > 0.38 && u < 0.68 ? Math.sin(Math.PI * (u - 0.38) / 0.30) : 0;
+  const th = 55 * sq + 22 * air, kn = 100 * sq + 45 * air;
+  armsDown(P, 30 + 40 * air);
+  for (const k of ['L', 'R']) {
+    swing(P, 'upperleg01_' + k, th); bend(P, 'lowerleg01_' + k, kn);
+    bend(P, 'foot_' + k, 0.8 * (th - kn) + 25 * air);
+    swing(P, 'upperarm01_' + k, -45 * sq + 100 * air);
+    bend(P, 'lowerarm01_' + k, -10);
+  }
+  bend(P, 'spine04', 22 * sq); bend(P, 'spine02', 10 * sq); bend(P, 'neck01', -10 * sq);
+  const T = m.thigh, L = m.legLen, a = th * D, c = kn * D;
+  const drop = L - (T * Math.cos(a) + (L - T) * Math.cos(c - a));
+  return { P, y: -drop + 0.35 * L * air };
+}
+
+// emekleme: dört ayak, çapraz el-diz (1.4 sn). Gövde öne yatar.
+function crawl(t, m) {
+  const P = {}, a = t * TAU, phi = 75;
+  armsDown(P, 38);
+  for (const k of ['L', 'R']) {
+    const th = a + (k === 'L' ? 0 : Math.PI);                       // sol el ile sağ diz birlikte
+    const hand = Math.sin(th), knee = Math.sin(th + Math.PI);
+    add(P, 'upperarm01_' + k, -phi - 0 - 22 * hand);                // kol yere dik, ileri-geri
+    bend(P, 'lowerarm01_' + k, 8 + 14 * Math.max(0, -hand));
+    add(P, 'upperleg01_' + k, -phi - 20 * knee);                    // uyluk yere dik
+    bend(P, 'lowerleg01_' + k, 85 + 8 * Math.max(0, knee));
+  }
+  bend(P, 'spine05', 0); bend(P, 'spine02', -14); bend(P, 'neck01', -30); bend(P, 'head', -22);
+  add(P, 'spine03', 0, 4 * Math.sin(a), 0);
+  // gövde yatışı: kök kemik öne döner; kalçayı diz yüksekliğine indirir
+  const rig = m.rig, off = rig.head['upperleg01_L'].clone().sub(rig.rootPos); off.x = 0;
+  const ry = off.y * Math.cos(phi * D) - off.z * Math.sin(phi * D);
+  const hipY = rig.ground + m.thigh * 0.97 + 0.04 * m.legLen;
+  return { P, y: hipY - ry - rig.rootPos.y + 0.01 * m.legLen * Math.cos(2 * a), x: 0.01 * m.legLen * Math.sin(a), rootRot: [phi, 0, 0] };
+}
+
 export const CATEGORIES = [
-  { id: 'temel', name: 'Temel' },
+  { id: 'temel', name: '1. Temel hareketler' },
+  { id: 'durus', name: '2. Duruşlar' },
+  { id: 'elkol', name: '3. El ve kol' },
+  { id: 'govde', name: '4. Gövde ve nesne' },
+  { id: 'ifade', name: '5. İfade ve aktivite' },
 ];
 // dur: döngü süresi (sn)
 export const CLIPS = [
   { id: 'bekleme', name: 'Bekleme', cat: 'temel', dur: 4, fn: idle },
   { id: 'yurume', name: 'Yürüme', cat: 'temel', dur: 1.1, fn: walk },
   { id: 'kosma', name: 'Koşma', cat: 'temel', dur: 0.62, fn: run },
+  { id: 'zipla', name: 'Zıplama', cat: 'temel', dur: 1.2, fn: jump },
+  { id: 'emekle', name: 'Emekleme', cat: 'temel', dur: 1.4, fn: crawl },
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
 // Mevcut vücut ölçülerine göre dönen bir AnimationClip üretir.
 export function buildClip(def, rig) {
-  const N = 30, times = [], rot = {}, pos = [];
-  const m = { legLen: rig.legLen, thigh: rig.thigh };
+  const N = 30, times = [], rot = {}, pos = [], rr = [];
+  const m = { legLen: rig.legLen, thigh: rig.thigh, rig };
   for (let i = 0; i <= N; i++) {
-    const t = i / N, { P, y, x } = def.fn(t % 1, m);
+    const t = i / N, { P, y, x, rootRot } = def.fn(t % 1, m);
+    if (rootRot) { E.set(rootRot[0] * D, rootRot[1] * D, rootRot[2] * D, 'XYZ'); Q.setFromEuler(E); rr.push(Q.x, Q.y, Q.z, Q.w); }
     times.push(t * def.dur);
     pos.push(rig.rootPos.x + (x || 0), rig.rootPos.y + (y || 0), rig.rootPos.z);
     for (const name of Object.keys(P)) {
@@ -81,6 +129,7 @@ export function buildClip(def, rig) {
     }
   }
   const tracks = [new THREE.VectorKeyframeTrack(rig.root.name + '.position', times, pos)];
+  if (rr.length) tracks.push(new THREE.QuaternionKeyframeTrack(rig.root.name + '.quaternion', times, rr));
   for (const [n, v] of Object.entries(rot)) {
     if (v.length !== (N + 1) * 4) continue;              // her karede olmayan kemiği atla
     tracks.push(new THREE.QuaternionKeyframeTrack(n + '.quaternion', times, v));

@@ -58,6 +58,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     const setOn = id => box.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
     none.firstChild.onclick = () => { view.play(null); setOn(''); };
     for (const cat of CATEGORIES) {
+      if (!CLIPS.some(x => x.cat === cat.id)) continue;
       const h = document.createElement('h4'); h.textContent = cat.name; box.append(h);
       for (const c of CLIPS.filter(x => x.cat === cat.id)) {
         const row = document.createElement('div'); row.className = 'anim';
@@ -80,6 +81,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     $('#toggle').onclick = () => { $('#panel').classList.toggle('closed'); syncInset(); };
     addEventListener('resize', syncInset);
     mark('#raceRow', 'eu');
+    window.mh = { view, body };
     $('#loading').remove(); refresh(true); requestAnimationFrame(() => requestAnimationFrame(syncInset));
   } catch (e) { err(e); }
 })();
