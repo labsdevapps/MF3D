@@ -40,9 +40,9 @@ export async function loadData(base = 'data/') {
     refs: new Uint16Array(mo, mb + mf.refs, mn * 3), wts: new Float32Array(mo, mb + mf.wts, mn * 3),
     offs: new Float32Array(mo, mb + mf.offs, mn * 3), cols: new Uint8Array(mo, mb + mf.cols, mn * 3),
     jaws: new Uint8Array(mo, mb + mf.jaws, mn), tris: new Uint16Array(mo, mb + mf.tris, mh.nTri * 3) };
-  const hl = new DataView(m).getUint32(0, true);
-  const h = JSON.parse(new TextDecoder().decode(new Uint8Array(m, 4, hl)));
-  const b = 4 + hl, o = h.offsets;
+  const bl = new DataView(m).getUint32(0, true);
+  const h = JSON.parse(new TextDecoder().decode(new Uint8Array(m, 4, bl)));
+  const b = 4 + bl, o = h.offsets;
   return {
     nKept: h.nKept, nBody: h.nBody, nExp: h.nExp, nTri: h.nTri,
     basePos: new Float32Array(m, b + o.basePos, h.nKept * 3),
