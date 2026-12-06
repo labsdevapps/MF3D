@@ -801,6 +801,146 @@ function punch(t, m) {
   return { P, y: -Math.min(...dr) };
 }
 
+// ---- Kategori 7 devamı: tekme, blok, kaçınma, düşme/kalkma, nişan ----
+const cl01 = x => Math.min(1, Math.max(0, x));
+const mix = (a, b, w) => a + (b - a) * w;
+// gövdeye eğim/yaw/roll paylaştırır
+const torso = (P, ln, yw, rl = 0) => { for (const [n, w] of SPINE_W) { bend(P, n, ln * w); add(P, n, 0, yw * w, rl * w); } };
+// kök dönüşü (theta: X ekseni, derece) altında vücudu zemine oturtur: bacak/gövde/baş noktalarının en alçağı zemine değer
+const GROUND_PTS = ['foot_L', 'foot_R', 'lowerleg01_L', 'lowerleg01_R', 'upperleg01_L', 'upperleg01_R', 'spine01', 'spine03', 'spine05', 'neck01', 'head'];
+function groundY(P, theta, rig) {
+  const H = rig.head, rp = rig.rootPos, th = theta * D, c = Math.cos(th), sn = Math.sin(th);
+  const pts = fk(rig, P, GROUND_PTS);
+  let lo = Infinity;
+  for (const p of pts) lo = Math.min(lo, (p.y - rp.y) * c - (p.z - rp.z) * sn);
+  let mz = Infinity;
+  for (const n of GROUND_PTS) mz = Math.min(mz, H[n].z - rp.z);
+  const c0 = Math.min(H['foot_L'].y, H['foot_R'].y) - rig.ground, c90 = mz - (rig.minZ - rp.z);
+  return rig.ground - rp.y - (lo - (c0 * c * c + c90 * sn * sn));
+}
+// yumruk/el pozu: yön vektörleri dünya eksenlerinde (sx: sol +1, sağ -1)
+const GUARD = sx => ({ U: V3(sx * 0.2, -0.75, 0.45), F: V3(-sx * 0.35, 0.9, 0.4), H: V3(-sx * 0.15, 0.6, 0.8), N: V3(-sx, 0.2, 0.1) });
+const BLOCK = sx => ({ U: V3(sx * 0.15, -0.6, 0.7), F: V3(-sx * 0.25, 1, 0.2), H: V3(-sx * 0.1, 1, 0.2), N: V3(-sx * 0.2, 0.1, -1) });
+const lerpD = (a, b, w) => ({ U: a.U.clone().lerp(b.U, w), F: a.F.clone().lerp(b.F, w), H: a.H.clone().lerp(b.H, w), N: a.N.clone().lerp(b.N, w) });
+function fistPose(P, k, rig, qR, d, g = 1) {
+  armHand(P, k, rig, d.U, d.F, d.H, handN(k, d.N), qR);
+  grip(P, k, rig, g); curl(P, k, rig, 1, [-25, 0, 0], 50);
+}
+
+// tekme - ön tekme (2,2 sn): guard, sağ diz yukarı çekilir, bacak öne fırlar (ayak topuğu hedefe), geri toplanır;
+// destek (sol) bacak hafif bükük, gövde geriye yaslanır, kalça öne dönerek vurur, eller guard'da
+function kick(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u;
+  const c = ease01((u - 0.10) / 0.12) - ease01((u - 0.55) / 0.20);
+  const x = ease01((u - 0.30) / 0.08) - ease01((u - 0.42) / 0.12);
+  const bounce = (0.5 - 0.5 * Math.cos(a * 3)) * (1 - c);
+  legsIn(P, 8);
+  dleg(P, 'L', mix(22, 8, c), 34 + 6 * c + 4 * bounce, m, 6);
+  const fR = -12 + 97 * c, kR = 24 + 76 * c - 86 * x + 4 * bounce;
+  dleg(P, 'R', fR, kR, m, mix(6, 0, c));
+  bend(P, 'foot_R', -0.8 * (fR - kR) * c);                 // vuruşta ayak bileği dik: tabanın önü hedefe
+  const yaw = -20 + 18 * x;
+  torso(P, 10 - 16 * x + 2 * bounce, yaw);
+  bend(P, 'neck01', -6); add(P, 'head', 0, -0.7 * yaw, 0);
+  const qR = spineQ(P);
+  for (const k of ['L', 'R']) fistPose(P, k, rig, qR, GUARD(S[k]));
+  return { P, y: groundY(P, 0, rig), x: 0.03 * m.legLen * c };
+}
+
+// blok / savunma (2,4 sn): eller yüz hizasında, dirsekler önde kapalı, gövde kıvrık; üç darbe anında geri sarsıntı ve diz çökmesi
+function block(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const bl = ease01(u / 0.12) - ease01((u - 0.85) / 0.15);
+  const hit = bump(u, 0.40, 0.07) + 0.6 * bump(u, 0.62, 0.06) + 0.4 * bump(u, 0.78, 0.05);
+  legsIn(P, 8);
+  dleg(P, 'L', 14 + 4 * bl, 30 + 8 * bl + 12 * hit, m, 6);
+  dleg(P, 'R', -8, 26 + 6 * bl + 12 * hit, m, 6);
+  const yaw = -20 + 4 * hit;
+  torso(P, 10 + 10 * bl - 14 * hit, yaw);
+  bend(P, 'neck01', -2 + 6 * bl - 8 * hit); add(P, 'head', 0, -0.7 * yaw + 3 * hit, 0);
+  const qR = spineQ(P);
+  for (const k of ['L', 'R']) fistPose(P, k, rig, qR, lerpD(GUARD(S[k]), BLOCK(S[k]), bl), 0.9);
+  return { P, y: groundY(P, 0, rig), z: -0.04 * m.legLen * hit };
+}
+
+// kaçınma - bob & weave (2 sn): önce sağa yan eğilerek kayma, sonra çömelip öne eğilerek altından geçme; guard hep yüksekte
+function dodge(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const a1 = bump(u, 0.25, 0.18), a2 = bump(u, 0.70, 0.20);
+  const roll = 22 * a1;
+  legsIn(P, 8);
+  dleg(P, 'L', 22 + 30 * a2, 34 + 50 * a2, m, 6);
+  dleg(P, 'R', -12 + 25 * a2, 24 + 50 * a2, m, 6);
+  torso(P, 10 + 22 * a2, -20, roll);
+  bend(P, 'neck01', -6 - 10 * a2); add(P, 'head', 0, 14, -0.6 * roll);
+  const qR = spineQ(P);
+  for (const k of ['L', 'R']) fistPose(P, k, rig, qR, GUARD(S[k]));
+  return { P, y: groundY(P, 0, rig), x: -0.05 * m.legLen * a1 };
+}
+
+// yere düşme / kalkma (6 sn): darbe alır, kollar savrulur, geriye devrilip sırt üstü yere düşer, yatar;
+// oturur, ayaklarını toplayıp çömelir, ayağa kalkıp guard'a döner. Kök kemik X ekseninde döner (0 -> -90 -> 0)
+function fall(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const wF = Math.pow(cl01((u - 0.22) / 0.22), 2);
+  const wR = ease01((u - 0.58) / 0.16), wT = ease01((u - 0.74) / 0.14), wS = ease01((u - 0.88) / 0.12);
+  const hit = bump(u, 0.14, 0.06), th = -90 * wF * (1 - wR), g0 = 1 - wF + wS;
+  legsIn(P, 8);
+  const ST = { L: [22, 34], R: [-12, 24] };
+  for (const k of ['L', 'R']) {
+    const [fs, ks] = ST[k];
+    let fl = mix(fs, 0, wF), kn = mix(ks, 0, wF) + 25 * bump(u, 0.33, 0.10);   // düşerken dizler bükülür
+    fl = mix(fl, 90, wR); kn = mix(kn, 0, wR);                                  // otururken bacaklar yere paralel
+    fl = mix(fl, 102, wT); kn = mix(kn, 141, wT);                               // ayaklar toplanır, çömelme
+    fl = mix(fl, fs, wS); kn = mix(kn, ks, wS);                                 // ayağa kalkış
+    dleg(P, k, fl, kn, m, 6 * g0);
+  }
+  const lean = 10 * g0 - 18 * hit - 10 * bump(u, 0.34, 0.10) + 14 * wR * (1 - wT) + 22 * wT * (1 - wS);
+  const yaw = -20 * g0;
+  torso(P, lean, yaw);
+  bend(P, 'neck01', -6 * g0 - 10 * hit); add(P, 'head', 0, -0.7 * yaw, 0);
+  const qA = new THREE.Quaternion().setFromEuler(new THREE.Euler(th * D, 0, 0, 'XYZ')).multiply(spineQ(P));
+  const w1 = ease01((u - 0.10) / 0.08), w2 = ease01((u - 0.38) / 0.10), w3 = ease01((u - 0.58) / 0.10),
+    w4 = ease01((u - 0.76) / 0.10), w5 = ease01((u - 0.90) / 0.10);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], gd = GUARD(sx);
+    const U = gd.U.clone(), F = gd.F.clone();
+    const st = [[w1, V3(sx * 0.9, 0.45, -0.25), V3(sx * 0.8, 0.55, -0.2)],       // savrulan kollar
+      [w2, V3(sx * 0.12, -0.15, 1), V3(sx * 0.12, -0.18, 1)],                      // yerde, gövde yanında
+      [w3, V3(sx * 0.2, -1, -0.15), V3(sx * 0.15, -1, -0.1)],                      // yere basarak doğrulma
+      [w4, V3(sx * 0.15, -0.3, 0.95), V3(sx * 0.1, -0.2, 1)],                      // denge için öne
+      [w5, gd.U, gd.F]];
+    for (const [w, tu, tf] of st) { U.lerp(tu, w); F.lerp(tf, w); }
+    armChain(P, k, rig, U, F, qA);
+    grip(P, k, rig, cl01(0.8 * (1 - w1 + w5)));
+  }
+  return { P, y: groundY(P, th, rig), z: -0.30 * m.legLen * wF * (1 - wT), rootRot: [th, 0, 0] };
+}
+
+// silah tutma / nişan alma (4 sn): iki el kenetli (hayali tabanca), önce göğüs hizasında hazır, kollar öne gerilip göz hizasına çıkar,
+// nişanda nefesle hafif salınır, sonra indirir; ayaklar omuz genişliğinde, gövde hafif öne, baş nişana yaslanır
+function aim(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u;
+  const g = ease01(u / 0.15) - ease01((u - 0.85) / 0.15);
+  legsIn(P, 8);
+  dleg(P, 'L', 10, 24, m, 5); dleg(P, 'R', -10, 20, m, 5);
+  torso(P, 4 + 3 * g, -6 * g);
+  bend(P, 'neck01', -4 * g); add(P, 'head', 0, 0, 3 * g);
+  const qR = spineQ(P);
+  const [SL, SR, eye] = fk(rig, P, ['upperarm01_L', 'upperarm01_R', 'eye_R']);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], Lh = armLen(rig, k), S0 = k === 'L' ? SL : SR;
+    const tx = sx * 0.03, ty = eye.y - 0.14 * Lh + 0.012 * Lh * Math.sin(a * 2) * g;
+    const dx = tx - S0.x, dy = ty - S0.y, rc = 0.95 * Lh;
+    const hi = V3(tx, ty, S0.z + Math.sqrt(Math.max(0.0025, rc * rc - dx * dx - dy * dy)));
+    const lo = V3(sx * 0.04, S0.y - 0.45 * Lh, S0.z + 0.35 * Lh);
+    const { dirU, dirF } = reachDirs(rig, k, lo.lerp(hi, g), V3(sx * 0.3, -1, 0), S0);
+    armHand(P, k, rig, dirU, dirF, V3(0, 0.1, 1), handN(k, V3(-sx, 0, 0)), qR);   // avuçlar birbirine bakar
+    grip(P, k, rig, 0.6);
+  }
+  return { P, y: groundY(P, 0, rig) };
+}
+
 export const CATEGORIES = [
   { id: 'temel', name: '1. Temel hareketler' },
   { id: 'durus', name: '2. Duruşlar' },
@@ -845,6 +985,11 @@ export const CLIPS = [
   { id: 'horon', name: 'Horon', cat: 'dans', dur: 1.6, fn: horon },
   { id: 'sevko', name: 'Şevko halayı', cat: 'dans', dur: 2.4, fn: sevko },
   { id: 'yumruk', name: 'Yumruk', cat: 'dovus', dur: 2, fn: punch },
+  { id: 'tekme', name: 'Tekme', cat: 'dovus', dur: 2.2, fn: kick },
+  { id: 'blok', name: 'Blok / Savunma', cat: 'dovus', dur: 2.4, fn: block },
+  { id: 'kacinma', name: 'Kaçınma (Dodge)', cat: 'dovus', dur: 2, fn: dodge },
+  { id: 'dusme', name: 'Yere düşme / Kalkma', cat: 'dovus', dur: 6, fn: fall },
+  { id: 'nisan', name: 'Silah tutma / Nişan alma', cat: 'dovus', dur: 4, fn: aim },
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
@@ -855,10 +1000,10 @@ export function buildClip(def, rig) {
   const posT = {};
   const restPos = n => { const i = rig.bones.indexOf(rig.byName[n]), d = rig.defs[i], h = rig.head[n].clone(); return d.parent >= 0 ? h.sub(rig.head[rig.bones[d.parent].name]) : h; };
   for (let i = 0; i <= N; i++) {
-    const t = i / N, { P, y, x, rootRot } = def.fn(t % 1, m);
+    const t = i / N, { P, y, x, z, rootRot } = def.fn(t % 1, m);
     if (rootRot) { E.set(rootRot[0] * D, rootRot[1] * D, rootRot[2] * D, 'XYZ'); Q.setFromEuler(E); rr.push(Q.x, Q.y, Q.z, Q.w); }
     times.push(t * def.dur);
-    pos.push(rig.rootPos.x + (x || 0), rig.rootPos.y + (y || 0), rig.rootPos.z);
+    pos.push(rig.rootPos.x + (x || 0), rig.rootPos.y + (y || 0), rig.rootPos.z + (z || 0));
     for (const name of Object.keys(P)) {
       if (name.endsWith('@')) {                          // yüz kemiği konum kayması
         const bn = name.slice(0, -1);
