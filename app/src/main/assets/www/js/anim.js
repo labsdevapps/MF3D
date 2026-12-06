@@ -37,12 +37,12 @@ const hipDrop = (f, ph, m) => {
 // ---- hareket tanımları ----
 function idle(t, m) {
   const P = {}, a = t * TAU, b = Math.sin(a);                 // 4 sn'lik nefes döngüsü
-  armsDown(P, 30); legsIn(P, 8);
+  legsIn(P, 8);
   add(P, 'spine03', 1.2 * b); add(P, 'spine02', 0.8 * b); add(P, 'neck01', -0.6 * b);
   for (const k of ['L', 'R']) {
     add(P, 'clavicle_' + k, 0, 0, -S[k] * 1.2 * b);
-    swing(P, 'upperarm01_' + k, 1.5 * Math.sin(a + (k === 'L' ? 0.5 : 0.9)));
-    bend(P, 'lowerarm01_' + k, 22); add(P, 'lowerarm01_' + k, 0, -S[k] * 20, -S[k] * 2);   // önkol gövde yanında rahat
+    armChain(P, k, m.rig, new THREE.Vector3(S[k] * 0.15, -1, 0.05 + 0.02 * Math.sin(a)),
+      new THREE.Vector3(S[k] * 0.1, -1, 0.1), IDQ);                    // kol ve ön kol gövde yanında, dik aşağı
   }
   add(P, 'head', 0, 3 * Math.sin(a * 0.5), 0);               // yavaşça etrafa bakınma
   add(P, 'spine05', 0, 0, 1.2 * Math.sin(a * 0.5));          // ağırlık kayması
@@ -80,12 +80,13 @@ function jump(t, m) {
   const sq = Math.max(bump(u, 0.2, 0.18), bump(u, 0.82, 0.14));
   const air = u > 0.38 && u < 0.68 ? Math.sin(Math.PI * (u - 0.38) / 0.30) : 0;
   const th = 55 * sq + 22 * air, kn = 100 * sq + 45 * air;
-  armsDown(P, 30 + 40 * air); legsIn(P, 8);
+  legsIn(P, 8);
   for (const k of ['L', 'R']) {
     swing(P, 'upperleg01_' + k, th); bend(P, 'lowerleg01_' + k, kn);
     bend(P, 'foot_' + k, 0.8 * (th - kn) + 25 * air);
-    swing(P, 'upperarm01_' + k, -45 * sq + 100 * air);
-    bend(P, 'lowerarm01_' + k, -10);
+    // kollar yanlara açılır (air): öne/yukarı savrulmaz, eller birbirine yaklaşmaz
+    const ang = (10 + 60 * air) * D;
+    armChain(P, k, m.rig, new THREE.Vector3(S[k] * Math.sin(ang), -Math.cos(ang), -0.4 * sq), new THREE.Vector3(S[k] * Math.sin(ang), -Math.cos(ang), -0.4 * sq), IDQ);
   }
   bend(P, 'spine04', 22 * sq); bend(P, 'spine02', 10 * sq); bend(P, 'neck01', -10 * sq);
   const T = m.thigh, L = m.legLen, a = th * D, c = kn * D;
@@ -93,17 +94,20 @@ function jump(t, m) {
   return { P, y: -drop + 0.35 * L * air };
 }
 
+const CRAWL_LIFT = 0.5;
+const CRAWL_FOOT = 90;
 // emekleme: dört ayak, çapraz el-diz (1.4 sn). Gövde öne yatar.
 function crawl(t, m) {
-  const P = {}, a = t * TAU, phi = 75;
-  armsDown(P, 38);
+  const P = {}, a = t * TAU, phi = 95;
   for (const k of ['L', 'R']) {
     const th = a + (k === 'L' ? 0 : Math.PI);                       // sol el ile sağ diz birlikte
     const hand = Math.sin(th), knee = Math.sin(th + Math.PI);
-    add(P, 'upperarm01_' + k, -phi - 0 - 22 * hand);                // kol yere dik, ileri-geri
-    bend(P, 'lowerarm01_' + k, 8 + 14 * Math.max(0, -hand));
+    armHand(P, k, m.rig, new THREE.Vector3(S[k] * 0.12, -1, 0.1 + 0.25 * hand),
+      new THREE.Vector3(S[k] * 0.1, -1, 0.05 + 0.25 * hand), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -S[k], 0),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(phi * D, 0, 0, 'XYZ')));
     add(P, 'upperleg01_' + k, -phi - 20 * knee);                    // uyluk yere dik
     bend(P, 'lowerleg01_' + k, 85 + 8 * Math.max(0, knee));
+    bend(P, 'foot_' + k, CRAWL_FOOT);                               // ayak bileği: parmaklar zemine yatık
   }
   bend(P, 'spine05', 0); bend(P, 'spine02', -14); bend(P, 'neck01', -30); bend(P, 'head', -22);
   add(P, 'spine03', 0, 4 * Math.sin(a), 0);
@@ -111,7 +115,7 @@ function crawl(t, m) {
   const rig = m.rig, off = rig.head['upperleg01_L'].clone().sub(rig.rootPos); off.x = 0;
   const ry = off.y * Math.cos(phi * D) - off.z * Math.sin(phi * D);
   const hipY = rig.ground + m.thigh * 0.97 + 0.04 * m.legLen;
-  return { P, y: hipY - ry - rig.rootPos.y + 0.01 * m.legLen * Math.cos(2 * a), x: 0.01 * m.legLen * Math.sin(a), rootRot: [phi, 0, 0] };
+  return { P, y: hipY - ry - rig.rootPos.y + 0.01 * m.legLen * Math.cos(2 * a) + CRAWL_LIFT, x: 0.01 * m.legLen * Math.sin(a), rootRot: [phi, 0, 0] };
 }
 
 // oturma: uyluklar yatay, ayaklar yerde, kollar dizlerde (4 sn, nefes alır)
@@ -120,9 +124,7 @@ function sit(t, m) {
   legsIn(P, 8);
   for (const k of ['L', 'R']) {
     legPose(P, k, 90, 0);
-    swing(P, 'upperarm01_' + k, 30);                                // kollar dizlerde
-    add(P, 'upperarm01_' + k, 0, 0, -S[k] * 12);
-    bend(P, 'lowerarm01_' + k, 50);
+    armChain(P, k, m.rig, new THREE.Vector3(S[k] * 0.15, -1, 0.05), new THREE.Vector3(S[k] * 0.1, -0.85, 0.5), IDQ);  // kollar gövde yanında, önkol kucağa doğru
   }
   add(P, 'spine03', 1.0 * b); add(P, 'spine02', 0.6 * b);           // nefes
   add(P, 'head', 0, 3 * Math.sin(a * 0.5), 0);
@@ -150,16 +152,42 @@ function squat(t, m) {
   return { P, y: -hipDrop(f, ph, m) };
 }
 
-// Kolu, kemiğin GERÇEK dinlenme yönüne göre "dünyada verilen yöne" çevirir.
-// Böylece iskelet kolunun hangi yöne baktığına bakılmadan kol istenen yere iner.
+const eulerQ = e => new THREE.Quaternion().setFromEuler(new THREE.Euler(e[0] * D, e[1] * D, e[2] * D, 'XYZ'));
+const IDQ = new THREE.Quaternion();
+
 const _qa = new THREE.Quaternion(), _dr = new THREE.Vector3(), _tr = new THREE.Vector3();
-function armToWorldDir(P, k, rig, worldDir, qRootInv) {
-  const up = rig.head['upperarm01_' + k], lo = rig.head['lowerarm01_' + k];
-  _dr.copy(lo).sub(up).normalize();                                 // dinlenmede kolun yönü
-  _tr.copy(worldDir).normalize().applyQuaternion(qRootInv);         // kök dönüşü geri alınmış hedef yön
-  _qa.setFromUnitVectors(_dr, _tr);
-  const e = new THREE.Euler().setFromQuaternion(_qa, 'XYZ');
-  P['upperarm01_' + k] = [e.x / D, e.y / D, e.z / D];
+// Kol zincirini (üst kol + ön kol) gerçek kemik yönlerine göre dünyadaki hedef yönlere döndürür.
+// Dünya yönü = qRoot * qUst * qÖnkol * (dinlenme yönü). Her iki kol da ayrı hedef alır.
+function armChain(P, k, rig, dirU, dirF, qRoot) {
+  const up = rig.head['upperarm01_' + k], lo = rig.head['lowerarm01_' + k], wr = rig.head['wrist_' + k];
+  const uR = lo.clone().sub(up).normalize(), fR = wr.clone().sub(lo).normalize();
+  const qRi = qRoot.clone().invert();
+  const qU = new THREE.Quaternion().setFromUnitVectors(uR, dirU.clone().normalize().applyQuaternion(qRi));
+  const eU = new THREE.Euler().setFromQuaternion(qU, 'XYZ');
+  P['upperarm01_' + k] = [eU.x / D, eU.y / D, eU.z / D];
+  const tF = dirF.clone().normalize().applyQuaternion(qRi).applyQuaternion(qU.clone().invert());
+  const qL = new THREE.Quaternion().setFromUnitVectors(fR, tF);
+  const eL = new THREE.Euler().setFromQuaternion(qL, 'XYZ');
+  P['lowerarm01_' + k] = [eL.x / D, eL.y / D, eL.z / D];
+}
+
+// El: önkolla birlikte, avuç içi hedef normale (N) ve parmaklar hedef yöne (H) bakacak şekilde döner.
+// Avuç normali ve el yönü gerçek el kemikleri (wrist, metacarpal) ile ölçülür.
+function armHand(P, k, rig, dirU, dirF, H, N, qRoot) {
+  armChain(P, k, rig, dirU, dirF, qRoot);
+  const Wp = qRoot.clone().multiply(eulerQ(P['upperarm01_' + k])).multiply(eulerQ(P['lowerarm01_' + k]));
+  const w = rig.head['wrist_' + k];
+  const hR = rig.head['metacarpal2_' + k].clone().sub(w).normalize();
+  const nR = rig.head['metacarpal1_' + k].clone().sub(w).cross(rig.head['metacarpal4_' + k].clone().sub(w)).normalize();
+  nR.sub(hR.clone().multiplyScalar(nR.dot(hR))).normalize();
+  const Ht = H.clone().normalize();
+  const Nt = N.clone().normalize(); Nt.sub(Ht.clone().multiplyScalar(Nt.dot(Ht))).normalize();
+  const Mrest = new THREE.Matrix4().makeBasis(hR, nR, hR.clone().cross(nR));
+  const Mt = new THREE.Matrix4().makeBasis(Ht, Nt, Ht.clone().cross(Nt));
+  const Rdes = new THREE.Quaternion().setFromRotationMatrix(Mt.multiply(Mrest.clone().invert()));
+  const qW = Wp.clone().invert().multiply(Rdes);
+  const e = new THREE.Euler().setFromQuaternion(qW, 'XYZ');
+  P['wrist_' + k] = [e.x / D, e.y / D, e.z / D];
 }
 
 // uzanma: sırt üstü, eller gövde yanında zemine yakın, bacaklar düz (4 sn, nefes alır).
@@ -169,11 +197,10 @@ function lie(t, m) {
   const P = {}, a = t * TAU, b = Math.sin(a);
   legsIn(P, 4);
   const qRoot = new THREE.Quaternion().setFromEuler(new THREE.Euler(LIE_ROOT[0] * D, LIE_ROOT[1] * D, LIE_ROOT[2] * D, 'XYZ'));
-  const qInv = qRoot.clone().invert();
   const rig = m.rig;
   for (const k of ['L', 'R']) {
-    // dünyada: kol gövde yanında, neredeyse düz, vücut boyunca ayaklara doğru
-    armToWorldDir(P, k, rig, new THREE.Vector3(S[k] * 0.12, -0.22, 1), qInv);
+    // dünyada: üst kol ve ön kol gövde yanında, yere doğru, vücut boyunca ayaklara doğru
+    armChain(P, k, rig, new THREE.Vector3(S[k] * 0.12, -0.15, 1), new THREE.Vector3(S[k] * 0.12, -0.18, 1), qRoot);
   }
   add(P, 'spine03', 0.8 * b); add(P, 'spine02', 0.5 * b);           // nefes
   add(P, 'head', 0, 2 * Math.sin(a * 0.5), 0);
