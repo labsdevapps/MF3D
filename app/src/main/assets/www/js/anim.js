@@ -129,11 +129,14 @@ function sit(t, m) {
   return { P, y: -hipDrop(90, 0, m) };
 }
 
-// çömelme (2,6 sn): ayaktan çömüp kalkar. Açılar yan profil çizimine göre:
-// uyluk ~102° öne, baldır ~39° geriye eğik, gövde ~27° öne, kollar öne ve dirsek bükülü.
+// çömelme (3,2 sn): iniş (eksantrik) -> alt pozisyonda kısa duruş (statik) -> kalkış (konsantrik).
+// Eklem açıları yan profil çizimine göre: uyluk ~102° öne, baldır ~39° öne eğik (ayak bileği dorsifleksiyonda),
+// gövde ~27° öne (baldırla yaklaşık paralel), kollar öne uzanmış ve dirsek bükülü, sırt düz.
+const ease01 = x => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)));
 function squat(t, m) {
   const P = {}, u = t % 1;
-  const s = 0.5 - 0.5 * Math.cos(TAU * u);                          // 0: ayakta, 1: en çömük
+  // inme: 0..0.4, duruş: 0.4..0.6 (en çömük), kalkış: 0.6..1.0
+  const s = ease01(u / 0.4) - ease01((u - 0.6) / 0.4);            // 0: ayakta, 1: en çömük
   const f = 102 * s, ph = -39 * s;
   legsIn(P, 8);
   for (const k of ['L', 'R']) {
@@ -142,7 +145,8 @@ function squat(t, m) {
     swing(P, 'upperarm01_' + k, 48 * s);                            // kollar öne
     bend(P, 'lowerarm01_' + k, -37 * s);                            // dirsek bükülü, önkol öne
   }
-  bend(P, 'spine04', 18 * s); bend(P, 'spine02', 9 * s); bend(P, 'neck01', -8 * s);
+  bend(P, 'spine04', 18 * s); bend(P, 'spine02', 9 * s);           // gövde öne eğik, omurga düz
+  bend(P, 'neck01', -8 * s);                                        // baş gövdeyle hizada
   return { P, y: -hipDrop(f, ph, m) };
 }
 
@@ -192,7 +196,7 @@ export const CLIPS = [
   { id: 'zipla', name: 'Zıplama', cat: 'temel', dur: 1.2, fn: jump },
   { id: 'emekle', name: 'Emekleme', cat: 'temel', dur: 1.4, fn: crawl },
   { id: 'oturma', name: 'Oturma', cat: 'durus', dur: 4, fn: sit },
-  { id: 'comelme', name: 'Çömelme', cat: 'durus', dur: 2.6, fn: squat },
+  { id: 'comelme', name: 'Çömelme', cat: 'durus', dur: 3.2, fn: squat },
   { id: 'uzanma', name: 'Uzanma', cat: 'durus', dur: 4, fn: lie },
 ];
 
