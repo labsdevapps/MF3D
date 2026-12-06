@@ -40,12 +40,13 @@ function mark(row, key) {
   document.querySelectorAll(row + ' button').forEach(b => b.classList.toggle('on', b.dataset.k === key));
 }
 // Cilt dokusu: ırk (raceRow) + cinsiyet + yaşa göre otomatik; eksik kombinasyonda en yakın doku
-const SKIN_NAMES = { old_african_female: 'Yaşlı · Afrikalı kadın', old_african_male: 'Yaşlı · Afrikalı erkek', old_asian_female: 'Yaşlı · Asyalı kadın', old_asian_male: 'Yaşlı · Asyalı erkek', middleage_caucasian_female: 'Orta yaş · Avrupalı kadın', middleage_caucasian_male: 'Orta yaş · Avrupalı erkek', middleage_asian_male: 'Orta yaş · Asyalı erkek' };
+const SKIN_NAMES = { old_african_female: 'Yaşlı · Afrikalı kadın', old_african_male: 'Yaşlı · Afrikalı erkek', old_asian_female: 'Yaşlı · Asyalı kadın', old_asian_male: 'Yaşlı · Asyalı erkek', old_caucasian_female: 'Yaşlı · Avrupalı kadın', old_caucasian_male: 'Yaşlı · Avrupalı erkek', middleage_african_female: 'Orta yaş · Afrikalı kadın', middleage_african_male: 'Orta yaş · Afrikalı erkek', middleage_asian_female: 'Orta yaş · Asyalı kadın', middleage_asian_male: 'Orta yaş · Asyalı erkek', middleage_caucasian_female: 'Orta yaş · Avrupalı kadın', middleage_caucasian_male: 'Orta yaş · Avrupalı erkek', young_african_female: 'Genç · Afrikalı kadın', young_african_male: 'Genç · Afrikalı erkek' };
 let skinMode = 'auto', skinKey;   // 'auto' | '' (düz ten) | doku anahtarı
 function autoSkin() {
   const r = body.p.race, ra = r[0] >= 0.5 ? 'african' : r[1] >= 0.5 ? 'asian' : 'caucasian';
-  const g = body.p.gender >= 0.5 ? 'male' : 'female', age = body.years() >= 60 ? 'old' : 'middleage', other = age === 'old' ? 'middleage' : 'old';
-  for (const k of [age + '_' + ra + '_' + g, other + '_' + ra + '_' + g, age + '_caucasian_' + g, other + '_caucasian_' + g]) if (SKIN_NAMES[k]) return k;
+  const g = body.p.gender >= 0.5 ? 'male' : 'female', y = body.years();
+  const ages = y < 30 ? ['young', 'middleage', 'old'] : y < 60 ? ['middleage', 'young', 'old'] : ['old', 'middleage', 'young'];
+  for (const race of [ra, 'caucasian']) for (const age of ages) { const k = age + '_' + race + '_' + g; if (SKIN_NAMES[k]) return k; }
   return null;
 }
 async function syncSkin() {
