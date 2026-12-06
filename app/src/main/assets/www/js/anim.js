@@ -1368,6 +1368,57 @@ function sneak(t, m) {
   return { P, y: groundY(P, 0, m.rig), x: r.x };
 }
 
+// ---- Kategori 11: geçiş ve dönüş ----
+// yürümeye başlama / durma (5 sn): ayakta bekler, ağırlık öne verilip adımlar hızlanır, yürür, adımlar yavaşlayıp durur
+function startStop(t, m) {
+  const u = t % 1, rig = m.rig;
+  const w = ease01((u - 0.10) / 0.28) - ease01((u - 0.62) / 0.28);
+  const r = gait(3 * u, m, {
+    armAdd: mix(10, 28, w), thigh: 28 * w, knee0: 5 * w, knee: 42 * w, arm: 20 * w, elbow: -22 * w, elbowV: 22 * w,
+    inward: 8 * w, roll: -20 * w, legIn: 9, lean: 3 * w, twist: 6 * w, sway: 2 * w, bob: -0.02 * w, swayX: 0.012 * w });
+  const P = r.P;
+  bend(P, 'spine04', 5 * bump(u, 0.20, 0.10) + 3 * bump(u, 0.78, 0.10) * -1);   // başlarken öne, dururken hafif geriye
+  return { P, y: groundY(P, 0, rig) + r.y, x: r.x };
+}
+
+// oturmaya geçiş / ayağa kalkma (6 sn): gövde öne eğilir, kalça geriye-aşağı iner, oturur; bir süre bekler; kollar destek verip ayağa kalkar
+function sitStand(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const sv = ease01((u - 0.10) / 0.25) - ease01((u - 0.60) / 0.25);          // 0: ayakta, 1: oturmuş
+  const tr = 4 * sv * (1 - sv);                                             // geçişin ortasında 1
+  const fa = 90 * sv;
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) legPose(P, k, fa, 0);
+  torso(P, 22 * tr + 8 * sv, 0, 0);
+  bend(P, 'neck01', -8 * tr);
+  const qR = spineQ(P);
+  for (const k of ['L', 'R']) {
+    const sx = S[k];
+    const U = V3(sx * 0.15, -1, 0.05).lerp(V3(sx * 0.15, -0.6, 0.8), tr);
+    const F = V3(sx * 0.10, -1, 0.10).lerp(V3(sx * 0.10, -0.85, 0.5), sv).lerp(V3(sx * 0.10, -0.2, 1), tr);
+    armChain(P, k, rig, U, F, qR);
+  }
+  // ayaklar yerinde kalır: kalça geriye gider
+  return { P, y: groundY(P, 0, rig), z: -m.thigh * Math.sin(fa * D) };
+}
+
+// 90° / 180° dönme (6 sn): önce 90° sağa, sonra 180° sola, sonra 90° sağa dönüp başa gelir; baş dönüşe önden başlar, ayaklar küçük adımlarla döner
+function turnAround(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const phi = x => chain(0, [[ease01((x - 0.04) / 0.16), 90], [ease01((x - 0.30) / 0.28), -90], [ease01((x - 0.70) / 0.16), 0]]);
+  const ph = phi(u), hv = phi(u + 0.04) - ph;
+  const sp = cl01(Math.abs(hv) / 12), c = 0.1 * ph;
+  legsIn(P, 8);
+  dleg(P, 'L', 4 + 14 * sp * Math.sin(c), 8 + 20 * sp * Math.max(0, Math.sin(c)), m, 0);
+  dleg(P, 'R', -2 - 14 * sp * Math.sin(c), 6 + 20 * sp * Math.max(0, -Math.sin(c)), m, 0);
+  const lead = Math.max(-40, Math.min(40, 0.9 * hv));
+  torso(P, 3, 0.35 * lead, 0);
+  add(P, 'head', 0, 0.6 * lead, 0);
+  const qR = spineQ(P);
+  for (const k of ['L', 'R']) { const h = HANG(S[k]); armChain(P, k, rig, h.U, h.F, qR); }
+  return { P, y: groundY(P, 0, rig), rootRot: [0, ph, 0] };
+}
+
 export const CATEGORIES = [
   { id: 'temel', name: '1. Temel hareketler' },
   { id: 'durus', name: '2. Duruşlar' },
@@ -1379,6 +1430,7 @@ export const CATEGORIES = [
   { id: 'tepki', name: '8. Tepki ve hasar' },
   { id: 'gunluk', name: '9. Günlük ve sosyal etkileşim' },
   { id: 'spor', name: '10. Spor ve kondisyon' },
+  { id: 'gecis', name: '11. Geçiş ve dönüş' },
 ];
 // dur: döngü süresi (sn)
 export const CLIPS = [
@@ -1438,6 +1490,9 @@ export const CLIPS = [
   { id: 'yuzme', name: 'Yüzme', cat: 'spor', dur: 2.4, fn: swim },
   { id: 'depar', name: 'Depar', cat: 'spor', dur: 0.5, fn: sprint },
   { id: 'gizli', name: 'Gizli yürüme', cat: 'spor', dur: 1.8, fn: sneak },
+  { id: 'baslama', name: 'Yürümeye başlama / Durma', cat: 'gecis', dur: 5, fn: startStop },
+  { id: 'kalkma', name: 'Oturmaya geçiş / Ayağa kalkma', cat: 'gecis', dur: 6, fn: sitStand },
+  { id: 'donme', name: '90° / 180° Dönme', cat: 'gecis', dur: 6, fn: turnAround },
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
