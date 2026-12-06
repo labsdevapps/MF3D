@@ -314,7 +314,7 @@ export class View {
     }
     this.writeIndex();
     g.attributes.skinIndex.needsUpdate = g.attributes.skinWeight.needsUpdate = g.attributes.color.needsUpdate = true;
-    if (this.tp.some(x => x)) { this.fitHair(this.tp); this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true; }
+    if (this.tp.some(x => x)) { this.fitHair(this.tp); this.fitCloth(this.tp); this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true; }
     this.draw();
   }
   writeIndex() {
@@ -358,6 +358,31 @@ export class View {
       for (let c = 0; c < 3; c++) C[e * 3 + c] = lin(CL.cols[r0 + c]) * (tn ? (c === 0 ? tn.r : c === 1 ? tn.g : tn.b) : 1);
     }
   }
+  // Şapka saçın üstünde durur: saç şapkayı delerse şapka merkezden dışarı doğru gerektiği kadar itilir (saç yoksa itilmez)
+  pushHat(s, base) {
+    const hs = this.sel.hair; if (!hs) return;
+    const P = this.geo.attributes.position.array;
+    let cx = 0, cz = 0, ymin = Infinity;
+    for (let i = 0; i < s.nV; i++) { const o = (base + i) * 3; cx += P[o]; cz += P[o + 2]; if (P[o + 1] < ymin) ymin = P[o + 1]; }
+    cx /= s.nV; cz /= s.nV;
+    const cy = ymin - 0.5, hd = new Float32Array(s.nV * 4);
+    for (let i = 0; i < s.nV; i++) {
+      const o = (base + i) * 3, x = P[o] - cx, y = P[o + 1] - cy, z = P[o + 2] - cz, l = Math.hypot(x, y, z) || 1;
+      hd[i * 4] = x / l; hd[i * 4 + 1] = y / l; hd[i * 4 + 2] = z / l; hd[i * 4 + 3] = l;
+    }
+    const hb = this.slot.hair, idx = [];
+    for (let i = 0; i < hs.nV; i++) if (P[(hb + i) * 3 + 1] >= ymin + 0.5) idx.push(i);
+    const step = Math.max(1, Math.ceil(idx.length / 900));
+    let need = 0;
+    for (let a = 0; a < idx.length; a += step) {
+      const o = (hb + idx[a]) * 3, x = P[o] - cx, y = P[o + 1] - cy, z = P[o + 2] - cz, l = Math.hypot(x, y, z) || 1;
+      let bd = -2, bj = 0;
+      for (let j = 0; j < s.nV; j++) { const dt = (x * hd[j * 4] + y * hd[j * 4 + 1] + z * hd[j * 4 + 2]) / l; if (dt > bd) { bd = dt; bj = j; } }
+      need = Math.max(need, l - hd[bj * 4 + 3]);
+    }
+    const push = Math.min(0.7, Math.max(0, need) + 0.06);
+    for (let i = 0; i < s.nV; i++) { const o = (base + i) * 3; P[o] += hd[i * 4] * push; P[o + 1] += hd[i * 4 + 1] * push; P[o + 2] += hd[i * 4 + 2] * push; }
+  }
   fitCloth(tp) {
     const CL = this.d.clothes, P = this.geo.attributes.position.array, N = this.geo.attributes.normal.array;
     const S = [0, 1, 2].map(k => { const [a, b, den] = CL.scale[k]; return Math.abs(tp[a * 3 + k] - tp[b * 3 + k]) / den; });
@@ -368,6 +393,7 @@ export class View {
         const r = (s.vOff + i) * 3, o = (base + i) * 3;
         for (let c = 0; c < 3; c++) P[o + c] = tp[CL.refs[r] * 3 + c] * CL.wts[r] + tp[CL.refs[r + 1] * 3 + c] * CL.wts[r + 1] + tp[CL.refs[r + 2] * 3 + c] * CL.wts[r + 2] + CL.offs[r + c] * S[c];
       }
+      if (k === 'hat') this.pushHat(s, base);
       // normaller: giysinin kendi üçgenlerinden (gövde normalleri bu köşelerde yok). Üçgenler her yüzey için
       // ters yönlü bir çift olarak yazılmış; normal için yalnızca çiftin ilk üçgeni kullanılır.
       N.fill(0, base * 3, (base + s.nV) * 3);
