@@ -941,6 +941,132 @@ function aim(t, m) {
   return { P, y: groundY(P, 0, rig) };
 }
 
+// ---- Kategori 8: tepki ve hasar ----
+// serbest sarkık kol yönleri (dünya eksenleri, sx: sol +1 / sağ -1)
+const HANG = sx => ({ U: V3(sx * 0.15, -1, 0.05), F: V3(sx * 0.1, -1, 0.1) });
+
+// darbe alma (1,8 sn): yüze yumruk yer; baş ve gövde ani geri/yana savrulur, kollar yana fırlar, bir adım geri tökezler, toparlanır
+function hitReact(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const snap = ease01((u - 0.08) / 0.04) - ease01((u - 0.18) / 0.40);
+  const st = ease01((u - 0.10) / 0.15) - ease01((u - 0.50) / 0.30);
+  const rec = bump(u, 0.55, 0.25);
+  legsIn(P, 8);
+  dleg(P, 'L', 6, 14 + 10 * snap, m, 6);
+  dleg(P, 'R', -18 * st, 12 + 30 * st, m, 6);
+  const yaw = 18 * snap;
+  torso(P, 4 - 18 * snap + 8 * rec, yaw, 8 * snap);
+  bend(P, 'neck01', -14 * snap); add(P, 'head', -8 * snap, -30 * snap, 8 * snap);
+  face(P, rig, { jaw: 8 * snap, brow: 0.6 * snap, lid: 0.7 * snap });
+  const qR = spineQ(P);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], h = HANG(sx);
+    armChain(P, k, rig, h.U.clone().lerp(V3(sx * 0.8, -0.3, -0.3), snap), h.F.clone().lerp(V3(sx * 0.7, -0.5, 0.1), snap), qR);
+    grip(P, k, rig, 0.5 * snap);
+  }
+  return { P, y: groundY(P, 0, rig), z: -0.10 * m.legLen * st };
+}
+
+// sersemleme (4 sn): ayakta sendeler, ağırlık bacaktan bacağa kayar, gövde ve baş daire çizer, kollar gevşek sallanır, gözler yarı kapalı
+function stagger(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, sw = Math.sin(a), cr = Math.cos(a), ph = a * 2;
+  legsIn(P, 8);
+  dleg(P, 'L', 6 + 8 * Math.sin(ph), 16 + 12 * Math.max(0, Math.sin(ph)), m, 8);
+  dleg(P, 'R', -4 - 8 * Math.sin(ph), 14 + 12 * Math.max(0, -Math.sin(ph)), m, 8);
+  torso(P, 5 + 6 * cr, 8 * sw, 9 * sw);
+  bend(P, 'neck01', 4 * cr); add(P, 'head', 10 * cr, 6 * sw, -5 * sw);
+  face(P, rig, { jaw: 6, brow: 0.3, lid: 0.4 + 0.3 * Math.sin(ph) });
+  const qR = spineQ(P);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], p = a + (k === 'L' ? 0 : 1.5);
+    armChain(P, k, rig, V3(sx * (0.35 + 0.2 * Math.sin(p)), -1, 0.15 * cr), V3(sx * (0.3 + 0.15 * Math.sin(p)), -1, 0.2), qR);
+  }
+  return { P, y: groundY(P, 0, rig), x: 0.03 * m.legLen * sw, z: 0.02 * m.legLen * cr };
+}
+
+// tökezleme (2 sn): ayak takılır, gövde öne kapılır, kollar ileri savrulur, üç hızlı adımla dengeyi toparlar
+function stumble(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, th = TAU * 3 * u;
+  const s = bump(u, 0.38, 0.34);
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) {
+    const ph = th + (k === 'L' ? 0 : Math.PI);
+    dleg(P, k, 4 + 26 * s * Math.sin(ph), 16 + 8 * s + 45 * s * Math.pow(Math.max(0, Math.cos(ph - 0.3)), 2), m, 6);
+  }
+  torso(P, 8 + 28 * s, 0, 0);
+  add(P, 'spine03', 0, 6 * s * Math.sin(th), 0);
+  bend(P, 'neck01', -20 * s);
+  face(P, rig, { jaw: 14 * s, brow: s });
+  const qR = spineQ(P);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], h = HANG(sx), ang = th + (k === 'L' ? 0 : Math.PI);
+    armChain(P, k, rig, h.U.clone().lerp(V3(sx * 0.4, 0.4 * Math.sin(ang), 0.8), s), h.F.clone().lerp(V3(sx * 0.3, 0.4 * Math.sin(ang), 0.9), s), qR);
+    grip(P, k, rig, 0.4 * s);
+  }
+  return { P, y: groundY(P, 0, rig), z: 0.12 * m.legLen * s };
+}
+
+// irkilme - korku sıçraması (1,6 sn): ani sıçrama, omuzlar kalkar, kollar yüzü korumaya fırlar, gövde geri çekilir, ağız ve kaşlar açık, sonra titreyerek gevşer
+function startle(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const s = ease01((u - 0.05) / 0.03) - ease01((u - 0.18) / 0.50);
+  const hop = bump(u, 0.12, 0.07), tr = Math.sin(TAU * u * 12) * bump(u, 0.3, 0.25);
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) dleg(P, k, 6 + 10 * hop, 14 + 30 * hop, m, 6);
+  torso(P, 4 - 16 * s, 0, 3 * tr);
+  bend(P, 'neck01', -12 * s); add(P, 'head', 0, -20 * s, 0);
+  face(P, rig, { jaw: 16 * s, brow: s });
+  const qR = spineQ(P);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], h = HANG(sx);
+    add(P, 'clavicle_' + k, 0, 0, -S[k] * 8 * s);
+    armChain(P, k, rig, h.U.clone().lerp(V3(sx * 0.35, 0.1, 0.8), s), h.F.clone().lerp(V3(-sx * 0.2, 0.9, 0.5), s), qR);
+    add(P, 'lowerarm01_' + k, 2 * tr, 0, 0);
+    grip(P, k, rig, 0.5 * s);
+  }
+  return { P, y: groundY(P, 0, rig) + 0.05 * m.legLen * hop };
+}
+
+// bayılma / yıkılma (7 sn): sendeler, dizler çözülüp çöker, gevşek kollarla geriye devrilir, baygın yatar;
+// sonra yavaşça kendine gelip oturur, çömelir ve ayağa kalkar. Kök kemik X ekseninde döner (0 -> -90 -> 0)
+function faint(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const wF = Math.pow(cl01((u - 0.30) / 0.20), 2);
+  const sk = ease01((u - 0.12) / 0.18) * (1 - wF);
+  const wR = ease01((u - 0.68) / 0.14), wT = ease01((u - 0.82) / 0.10), wS = ease01((u - 0.92) / 0.08);
+  const th = -90 * wF * (1 - wR), g0 = 1 - wF + wS;
+  legsIn(P, 8);
+  const ST = { L: [6, 10], R: [-4, 8] };
+  for (const k of ['L', 'R']) {
+    const [fs, ks] = ST[k];
+    let fl = mix(fs + 38 * sk, 0, wF), kn = mix(ks + 75 * sk, 0, wF);          // dizler çözülür, sonra gövdeyle devrilir
+    fl = mix(fl, 90, wR); kn = mix(kn, 0, wR);                                  // otururken bacaklar yere paralel
+    fl = mix(fl, 102, wT); kn = mix(kn, 141, wT);                               // ayaklar toplanır
+    fl = mix(fl, fs, wS); kn = mix(kn, ks, wS);                                 // kalkış
+    dleg(P, k, fl, kn, m, 6 * g0);
+  }
+  const wob = 6 * Math.sin(TAU * u * 5) * (1 - wF) * cl01(u * 8);
+  const lean = 4 + 16 * sk - 14 * bump(u, 0.36, 0.08) + 14 * wR * (1 - wT) + 22 * wT * (1 - wS);
+  torso(P, lean, 0, wob);
+  bend(P, 'neck01', -14 * sk); add(P, 'head', 0, 0, 8 * Math.sin(TAU * u * 3) * sk);
+  face(P, rig, { jaw: 4 * sk, lid: 0.9 * (sk + wF * (1 - wR)) });
+  const qA = new THREE.Quaternion().setFromEuler(new THREE.Euler(th * D, 0, 0, 'XYZ')).multiply(spineQ(P));
+  const w1 = ease01((u - 0.30) / 0.10), w2 = ease01((u - 0.46) / 0.08), w3 = ease01((u - 0.68) / 0.10),
+    w4 = ease01((u - 0.82) / 0.08), w5 = ease01((u - 0.92) / 0.08);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], h = HANG(sx);
+    const U = h.U.clone(), F = h.F.clone();
+    const st = [[w1, V3(sx * 0.6, -0.5, -0.4), V3(sx * 0.5, -0.6, -0.3)],        // gevşek kollar savrulur
+      [w2, V3(sx * 0.12, -0.15, 1), V3(sx * 0.12, -0.18, 1)],                      // yerde, gövde yanında
+      [w3, V3(sx * 0.2, -1, -0.15), V3(sx * 0.15, -1, -0.1)],                      // yere basarak doğrulma
+      [w4, V3(sx * 0.15, -0.3, 0.95), V3(sx * 0.1, -0.2, 1)],                      // denge için öne
+      [w5, h.U, h.F]];
+    for (const [w, tu, tf] of st) { U.lerp(tu, w); F.lerp(tf, w); }
+    armChain(P, k, rig, U, F, qA);
+  }
+  return { P, y: groundY(P, th, rig), z: -0.20 * m.legLen * wF * (1 - wT), rootRot: [th, 0, 0] };
+}
+
 export const CATEGORIES = [
   { id: 'temel', name: '1. Temel hareketler' },
   { id: 'durus', name: '2. Duruşlar' },
@@ -949,6 +1075,7 @@ export const CATEGORIES = [
   { id: 'ifade', name: '5. İfade' },
   { id: 'dans', name: '6. Dans' },
   { id: 'dovus', name: '7. Aksiyon ve dövüş' },
+  { id: 'tepki', name: '8. Tepki ve hasar' },
 ];
 // dur: döngü süresi (sn)
 export const CLIPS = [
@@ -990,6 +1117,11 @@ export const CLIPS = [
   { id: 'kacinma', name: 'Kaçınma (Dodge)', cat: 'dovus', dur: 2, fn: dodge },
   { id: 'dusme', name: 'Yere düşme / Kalkma', cat: 'dovus', dur: 6, fn: fall },
   { id: 'nisan', name: 'Silah tutma / Nişan alma', cat: 'dovus', dur: 4, fn: aim },
+  { id: 'darbe', name: 'Darbe alma', cat: 'tepki', dur: 1.8, fn: hitReact },
+  { id: 'sersem', name: 'Sersemleme', cat: 'tepki', dur: 4, fn: stagger },
+  { id: 'tokezle', name: 'Tökezleme', cat: 'tepki', dur: 2, fn: stumble },
+  { id: 'irkilme', name: 'İrkilme (Korku / Sıçrama)', cat: 'tepki', dur: 1.6, fn: startle },
+  { id: 'bayilma', name: 'Bayılma / Yıkılma', cat: 'tepki', dur: 7, fn: faint },
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
