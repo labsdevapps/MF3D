@@ -232,7 +232,7 @@ function clap(t, m) {
       new THREE.Vector3(sx * (0.4 * c - 0.02), -0.2, 1),               // kollar öne (açılıp kapanır)
       new THREE.Vector3(sx * (0.2 * c - 0.6), -0.05, 1),              // önkol orta hatta doğru
       new THREE.Vector3(0, 0.4, 1),                                    // parmaklar yukarı-öne
-      new THREE.Vector3(sx, 0, 0),                                     // avuç içi karşı ele bakar
+      new THREE.Vector3(k === 'R' ? -sx : sx, 0, 0),                   // sağ el bilekten 180° döndürüldü
       IDQ);
   }
   return { P, y: 0 };
@@ -247,7 +247,7 @@ function wave(t, m) {
   armHand(P, 'R', m.rig,
     new THREE.Vector3(sx * 0.5, 0.6, 0.3),
     new THREE.Vector3(sx * 0.3 + 0.2 * sw, 1, 0.05),
-    new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), IDQ);
+    new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), IDQ);     // sağ el bilekten 180° döndürüldü
   return { P, y: 0 };
 }
 
@@ -282,9 +282,9 @@ function salute(t, m) {
   legsIn(P, 8);
   armChain(P, 'L', m.rig, new THREE.Vector3(0.15, -1, 0.05), new THREE.Vector3(0.1, -1, 0.1), IDQ);
   const sx = S.R, rig = m.rig;
-  const target = rig.head['head'].clone().add(new THREE.Vector3(sx * 0.6, 0.3, 0.6));   // alın yanı
-  const { dirU, dirF } = reachDirs(rig, 'R', target, new THREE.Vector3(sx, -0.4, 0.2));
-  armHand(P, 'R', rig, dirU, dirF, new THREE.Vector3(0, -0.3, 1), new THREE.Vector3(0, 0, -1), IDQ);
+  const target = rig.head['head'].clone().add(new THREE.Vector3(sx * 0.75, 0.5, 0.15));   // kaş/şakak hizası, yüzün dışında
+  const { dirU, dirF } = reachDirs(rig, 'R', target, new THREE.Vector3(sx, -0.3, -0.4));  // dirsek dışa
+  armHand(P, 'R', rig, dirU, dirF, new THREE.Vector3(sx * 0.4, 0.9, 0.1), new THREE.Vector3(0, 0, -1), IDQ);  // parmaklar yukarı-dışa, avuç öne
   add(P, 'spine03', 0.8 * b);
   return { P, y: -0.002 * m.legLen * b };
 }
