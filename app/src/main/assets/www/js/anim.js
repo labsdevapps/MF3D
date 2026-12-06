@@ -102,7 +102,7 @@ function crawl(t, m) {
   for (const k of ['L', 'R']) {
     const th = a + (k === 'L' ? 0 : Math.PI);                       // sol el ile sağ diz birlikte
     const hand = Math.sin(th), knee = Math.sin(th + Math.PI);
-        armHand(P, k, m.rig, new THREE.Vector3(S[k] * 0.12, -1, 0.1 + 0.25 * hand),
+    armHand(P, k, m.rig, new THREE.Vector3(S[k] * 0.12, -1, 0.1 + 0.25 * hand),
       new THREE.Vector3(S[k] * 0.1, -1, 0.05 + 0.25 * hand), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, S[k], 0),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(phi * D, 0, 0, 'XYZ')));
     add(P, 'upperleg01_' + k, -phi - 20 * knee);                    // uyluk yere dik
@@ -155,6 +155,8 @@ function squat(t, m) {
 const eulerQ = e => new THREE.Quaternion().setFromEuler(new THREE.Euler(e[0] * D, e[1] * D, e[2] * D, 'XYZ'));
 const IDQ = new THREE.Quaternion();
 
+// Kolu, kemiğin GERÇEK dinlenme yönüne göre "dünyada verilen yöne" çevirir.
+// Böylece iskelet kolunun hangi yöne baktığına bakılmadan kol istenen yere iner.
 const _qa = new THREE.Quaternion(), _dr = new THREE.Vector3(), _tr = new THREE.Vector3();
 // Kol zincirini (üst kol + ön kol) gerçek kemik yönlerine göre dünyadaki hedef yönlere döndürür.
 // Dünya yönü = qRoot * qUst * qÖnkol * (dinlenme yönü). Her iki kol da ayrı hedef alır.
@@ -189,6 +191,14 @@ function armHand(P, k, rig, dirU, dirF, H, N, qRoot) {
   const e = new THREE.Euler().setFromQuaternion(qW, 'XYZ');
   P['wrist_' + k] = [e.x / D, e.y / D, e.z / D];
 }
+function armToWorldDir(P, k, rig, worldDir, qRootInv) {
+  const up = rig.head['upperarm01_' + k], lo = rig.head['lowerarm01_' + k];
+  _dr.copy(lo).sub(up).normalize();                                 // dinlenmede kolun yönü
+  _tr.copy(worldDir).normalize().applyQuaternion(qRootInv);         // kök dönüşü geri alınmış hedef yön
+  _qa.setFromUnitVectors(_dr, _tr);
+  const e = new THREE.Euler().setFromQuaternion(_qa, 'XYZ');
+  P['upperarm01_' + k] = [e.x / D, e.y / D, e.z / D];
+}
 
 // uzanma: sırt üstü, eller gövde yanında zemine yakın, bacaklar düz (4 sn, nefes alır).
 // Kök kemik -90° döner; vücudun en arka noktası (minZ) zemine oturtulur.
@@ -197,6 +207,7 @@ function lie(t, m) {
   const P = {}, a = t * TAU, b = Math.sin(a);
   legsIn(P, 4);
   const qRoot = new THREE.Quaternion().setFromEuler(new THREE.Euler(LIE_ROOT[0] * D, LIE_ROOT[1] * D, LIE_ROOT[2] * D, 'XYZ'));
+  const qInv = qRoot.clone().invert();
   const rig = m.rig;
   for (const k of ['L', 'R']) {
     // dünyada: üst kol ve ön kol gövde yanında, yere doğru, vücut boyunca ayaklara doğru
@@ -206,6 +217,76 @@ function lie(t, m) {
   add(P, 'head', 0, 2 * Math.sin(a * 0.5), 0);
   const y = rig.ground - rig.rootPos.y - (rig.minZ - rig.rootPos.z) + 0.003 * m.legLen * b;
   return { P, y, rootRot: LIE_ROOT };
+}
+
+
+// ---- Kategori 3: el ve kol ----
+// alkış: iki el önde birbirine vurur (avuçlar birbirine bakar). İki alkış/döngü, 1,6 sn.
+function clap(t, m) {
+  const P = {}, u = t % 1;
+  legsIn(P, 8);
+  const c = 0.5 + 0.5 * Math.cos(TAU * 2 * u);                     // 1: açık, 0: kapalı (alkış anı)
+  for (const k of ['L', 'R']) {
+    const sx = S[k];
+    armHand(P, k, m.rig,
+      new THREE.Vector3(sx * (0.4 * c - 0.02), -0.2, 1),               // kollar öne (açılıp kapanır)
+      new THREE.Vector3(sx * (0.2 * c - 0.6), -0.05, 1),              // önkol orta hatta doğru
+      new THREE.Vector3(0, 0.4, 1),                                    // parmaklar yukarı-öne
+      new THREE.Vector3(sx, 0, 0),                                     // avuç içi karşı ele bakar
+      IDQ);
+  }
+  return { P, y: 0 };
+}
+
+// el sallama: sağ kol yukarıda, önkol sağa-sola sallanır (1,4 sn)
+function wave(t, m) {
+  const P = {}, a = t * TAU, sw = Math.sin(2 * a);
+  legsIn(P, 8);
+  armChain(P, 'L', m.rig, new THREE.Vector3(0.15, -1, 0.05), new THREE.Vector3(0.1, -1, 0.1), IDQ);
+  const sx = S.R;
+  armHand(P, 'R', m.rig,
+    new THREE.Vector3(sx * 0.5, 0.6, 0.3),
+    new THREE.Vector3(sx * 0.3 + 0.2 * sw, 1, 0.05),
+    new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), IDQ);
+  return { P, y: 0 };
+}
+
+// işaret etme: sağ kol öne uzanır, avuç aşağı, parmaklar öne (4 sn, nefes alır)
+function point(t, m) {
+  const P = {}, a = t * TAU, b = Math.sin(a);
+  legsIn(P, 8);
+  armChain(P, 'L', m.rig, new THREE.Vector3(0.15, -1, 0.05), new THREE.Vector3(0.1, -1, 0.1), IDQ);
+  const sx = S.R;
+  armHand(P, 'R', m.rig,
+    new THREE.Vector3(sx * 0.2, -0.05, 1), new THREE.Vector3(sx * 0.15, -0.05, 1),
+    new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, sx, 0), IDQ);
+  add(P, 'spine03', 0.8 * b);
+  return { P, y: -0.002 * m.legLen * b };
+}
+
+// iki kemikli ters kinematik: sağ kol, verilen dünya hedefine (el) ulaşır; dirsek bukleme yönüne bakar
+function reachDirs(rig, k, target, bendDir) {
+  const S0 = rig.head['upperarm01_' + k], E0 = rig.head['lowerarm01_' + k], W0 = rig.head['wrist_' + k];
+  const uL = S0.distanceTo(E0), fL = E0.distanceTo(W0);
+  const d = target.clone().sub(S0), dist = Math.min(d.length(), (uL + fL) * 0.999);
+  const dn = d.clone().normalize();
+  const x = (uL * uL - fL * fL + dist * dist) / (2 * dist), h = Math.sqrt(Math.max(0, uL * uL - x * x));
+  const pb = bendDir.clone().normalize(); pb.sub(dn.clone().multiplyScalar(pb.dot(dn))).normalize();
+  const elbow = S0.clone().add(dn.clone().multiplyScalar(x)).add(pb.multiplyScalar(h));
+  return { dirU: elbow.clone().sub(S0), dirF: target.clone().sub(elbow) };
+}
+
+// selam: sağ el alına, avuç öne-aşağı (4 sn, nefes alır)
+function salute(t, m) {
+  const P = {}, a = t * TAU, b = Math.sin(a);
+  legsIn(P, 8);
+  armChain(P, 'L', m.rig, new THREE.Vector3(0.15, -1, 0.05), new THREE.Vector3(0.1, -1, 0.1), IDQ);
+  const sx = S.R, rig = m.rig;
+  const target = rig.head['head'].clone().add(new THREE.Vector3(sx * 0.6, 0.3, 0.6));   // alın yanı
+  const { dirU, dirF } = reachDirs(rig, 'R', target, new THREE.Vector3(sx, -0.4, 0.2));
+  armHand(P, 'R', rig, dirU, dirF, new THREE.Vector3(0, -0.3, 1), new THREE.Vector3(0, 0, -1), IDQ);
+  add(P, 'spine03', 0.8 * b);
+  return { P, y: -0.002 * m.legLen * b };
 }
 
 export const CATEGORIES = [
@@ -225,6 +306,10 @@ export const CLIPS = [
   { id: 'oturma', name: 'Oturma', cat: 'durus', dur: 4, fn: sit },
   { id: 'comelme', name: 'Çömelme', cat: 'durus', dur: 3.2, fn: squat },
   { id: 'uzanma', name: 'Uzanma', cat: 'durus', dur: 4, fn: lie },
+  { id: 'alkis', name: 'Alkış', cat: 'elkol', dur: 1.6, fn: clap },
+  { id: 'sallama', name: 'El sallama', cat: 'elkol', dur: 1.4, fn: wave },
+  { id: 'isaret', name: 'İşaret etme', cat: 'elkol', dur: 4, fn: point },
+  { id: 'selam', name: 'Selam', cat: 'elkol', dur: 4, fn: salute },
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
