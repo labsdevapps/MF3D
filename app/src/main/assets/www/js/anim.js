@@ -662,7 +662,7 @@ function tango(t, m) {
   hipTwist(P, yaw, 0, 0.5);
   const qY = eulerQ([0, yaw * 0.5, 0]).multiply(qL);
   armChain(P, 'L', rig, V3(0.8, 0.05, 0.3), V3(0.1, 0.7, 0.6), qY);
-  armChain(P, 'R', rig, V3(-S.R * 0.7, -0.2, 0.5), V3(S.R * 0.8, 0.1, 0.6), qY);
+  armChain(P, 'R', rig, V3(S.R * 0.7, -0.2, 0.5), V3(-S.R * 0.8, 0.1, 0.6), qY);
   return { P, y: -Math.min(...dr), rootRot: [0, yaw, 0] };
 }
 
