@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Rig } from './rig.js';
 
 // Kodla üretilen hareketler. Her hareket bir "poz fonksiyonu"dur: (faz 0..1, vücut ölçüleri) -> kemik dönüşleri.
 // Açılar derece. X ekseni: +X dönüşü bir uzvu GERİYE, -X dönüşü İLERİYE götürür (karakter +Z'ye bakar).
@@ -1439,6 +1440,7 @@ export const CATEGORIES = [
   { id: 'gunluk', name: '9. Günlük ve sosyal etkileşim' },
   { id: 'spor', name: '10. Spor ve kondisyon' },
   { id: 'gecis', name: '11. Geçiş ve dönüş' },
+  { id: 'cift', name: '12. Çift hareketler' },
 ];
 // dur: döngü süresi (sn)
 // ---- Sosyal etkileşim hareketleri (tek karakter; karşıdaki kişi kameranın önünde varsayılır) ----
@@ -1543,6 +1545,140 @@ function walkArmCrook(t, m) {
   return r;
 }
 
+// ================= Kategori 12: çift hareketler =================
+// Her hareket iki kliptir: erkek rolü ve kadın rolü. İkisi aynı dünya düzleminde (merkez = ikisinin ortası) üretilir;
+// iki GLB sahnede aynı orijine konunca bedenler birbirine temas eder. Eşin ölçüsü kendi iskeletinden
+// PAIR_RATIO (kadın boyu / erkek boyu) ile ölçeklenmiş sanal iskeletle hesaplanır.
+const PAIR_RATIO = 0.93;
+const _pairRig = new WeakMap();
+function scaledRig(rig, s) {
+  const H = rig.head;
+  const sig = [H['head'].y, H['wrist_L'].x, H['foot_L'].y, H['upperarm01_L'].x, H['spine03'].z, rig.ground, rig.chestF, s].map(v => v.toFixed(5)).join('|');
+  const c = _pairRig.get(rig); if (c && c.sig === sig) return c.r;
+  const r = new Rig(rig.defs);
+  for (const n in H) r.head[n] = H[n].clone().multiplyScalar(s);
+  r.reset(); r.root.updateMatrixWorld(true);
+  r.legLen = rig.legLen * s; r.thigh = rig.thigh * s; r.rootPos = r.root.position.clone();
+  r.ground = rig.ground * s; r.minZ = rig.minZ * s; r.chestF = rig.chestF * s; r.chestB = rig.chestB * s;
+  _pairRig.set(rig, { sig, r }); return r;
+}
+const _Y = new THREE.Vector3(0, 1, 0);
+// Çift düzleminde bir beden: kök konumu (wx, wz) ve dönüşü (yaw) ile dünyaya yerleşir.
+class Body {
+  constructor(rig) {
+    this.rig = rig; this.P = {}; this.wx = 0; this.wz = 0; this.yaw = 0; this.y = 0; this.dy = 0;
+    this.m = { legLen: rig.legLen, thigh: rig.thigh, rig }; this.q = new THREE.Quaternion(); this.qi = new THREE.Quaternion();
+  }
+  place(wx, wz, yaw) { this.wx = wx; this.wz = wz; this.yaw = yaw; this.q.setFromAxisAngle(_Y, yaw * D); this.qi.copy(this.q).invert(); }
+  settle() { this.y = groundY(this.P, 0, this.rig); }
+  rootW() { const r = this.rig.rootPos; return V3(this.wx, r.y + this.y + this.dy, this.wz); }
+  toWorld(p) { const r = this.rig.rootPos; return p.clone().sub(r).applyQuaternion(this.q).add(this.rootW()); }
+  toLocal(w) { return w.clone().sub(this.rootW()).applyQuaternion(this.qi).add(this.rig.rootPos); }
+  dirL(v) { return v.clone().applyQuaternion(this.qi); }
+  fwd() { return V3(0, 0, 1).applyQuaternion(this.q); }
+  left() { return V3(1, 0, 0).applyQuaternion(this.q); }
+  fkW(names) { return fk(this.rig, this.P, names).map(p => this.toWorld(p)); }
+  torsoQ() { return spineQ(this.P); }
+  // gövde ekseninden (kemik) göğüs yüzeyine / sırta kök-yerel z uzaklığı
+  front(bone) { return this.rig.rootPos.z + this.rig.chestF - this.rig.head[bone].z; }
+  back(bone) { return this.rig.head[bone].z - (this.rig.rootPos.z - this.rig.chestB); }
+  // gövde yerel ofseti (x sol, y yukarı, z ileri; gövde eğimiyle döner) -> dünya noktası
+  onTorso(bone, off) {
+    const p = fk(this.rig, this.P, [bone])[0];
+    return this.toWorld(p.add(V3(off[0], off[1], off[2]).applyQuaternion(this.torsoQ())));
+  }
+  handLen(k) { return this.rig.head['wrist_' + k].distanceTo(this.rig.head['finger3-3_' + k]); }
+  hang(k) { armChain(this.P, k, this.rig, HANG(S[k]).U, HANG(S[k]).F, this.torsoQ()); }
+  // k eli: avuç merkezi cW dünya noktasına, parmaklar Hw, avuç dışa normali Nw, dirsek bendW yönüne
+  reach(k, cW, bendW, Hw, Nw, aim = 'finger3-3') {
+    const rig = this.rig, qR = this.torsoQ(), Hn = Hw.clone().normalize();
+    const wristW = cW.clone().sub(Hn.clone().multiplyScalar(0.5 * this.handLen(k)));
+    const S0 = fk(rig, this.P, ['upperarm01_' + k])[0];
+    const R = reachDirs(rig, k, this.toLocal(wristW), this.dirL(bendW), S0);
+    armHand(this.P, k, rig, R.dirU, R.dirF, this.dirL(Hw), handN(k, this.dirL(Nw)), qR, aim);
+  }
+  out() { const r = this.rig.rootPos; return { P: this.P, y: this.y, x: this.wx - r.x, z: this.wz - r.z, rootRot: [0, this.yaw, 0] }; }
+}
+const palm = (b, k) => b.fkW(['wrist_' + k, 'finger3-3_' + k]);
+// İki bedeni yüzleştirir: A +X'e, B -X'e bakar; gövde yüzeyleri (bone seviyesinde) arasında gap kalır, merkez x=0.
+// Kökleri x ekseninde yerleştirir; yanal kaymalar (dz) kök z'sine eklenir.
+function faceOff(A, B, bone, gap, dzA = 0, dzB = 0) {
+  A.place(0, dzA, 90); B.place(0, dzB, -90);
+  const ax = A.fkW([bone])[0].x + A.front(bone), bx = B.fkW([bone])[0].x - B.front(bone);
+  const d = (gap - bx + ax) / 2;                      // B - A kök farkı = 2d, merkez x=0
+  A.place(-d, dzA, 90); B.place(d, dzB, -90);
+}
+const stand = (b, ln, smile, u, e) => {
+  standLegs(b.P, b.m); torso(b.P, ln, 0, 0);
+  face(b.P, b.rig, { smile: smile * e, lid: blink(u, 2) });
+};
+const hands = (b, ks, flat = 1) => { for (const k of ks) for (const f of [2, 3, 4, 5]) curl(b.P, k, b.rig, f, [8 * flat, 12 * flat, 8 * flat]); };
+
+// sarılma (4 sn): yüz yüze yaklaşır, kollar sırta dolanır, hafif sıkar, bırakır
+function pairHug(u, A, B) {
+  const e = ease01(u / 0.28) - ease01((u - 0.76) / 0.24), sq = e * (0.5 - 0.5 * Math.cos(TAU * 2 * u));
+  for (const b of [A, B]) { stand(b, 4 + 7 * e + 1.5 * sq, 0.6, u, e); add(b.P, 'head', 2 * e, -28 * e, 4 * e); }
+  const w = 2 * A.rig.head['upperarm01_L'].x;
+  faceOff(A, B, 'spine02', 0.25 - 0.08 * sq);
+  A.settle(); B.settle();
+  const arms = (X, Y) => {
+    for (const [k, lvl, lx] of [['R', 'spine01', 0.30], ['L', 'spine03', -0.22]]) {
+      const sx = S[k], back = Y.onTorso(lvl, [lx * w, 0, -Y.back(lvl) - 0.05]);
+      const bend = X.left().multiplyScalar(-sx * 0.8).add(V3(0, -0.6, 0)).add(X.fwd().multiplyScalar(-0.2));
+      const rest = X.fkW(['wrist_' + k])[0];
+      const H = Y.left().multiplyScalar(-Math.sign(lx) * 0.8).add(V3(0, 0.4, 0));
+      X.reach(k, rest.clone().lerp(back, e), bend, H, Y.fwd());
+    }
+  };
+  arms(A, B); arms(B, A);
+}
+const armL = b => b.rig.head['upperarm01_R'].distanceTo(b.rig.head['lowerarm01_R']) + b.rig.head['lowerarm01_R'].distanceTo(b.rig.head['wrist_R']);
+
+// el sıkışma (4 sn): sağ eller ortada buluşur, 3 kez sallanır, bırakır
+function pairShake(u, A, B) {
+  const e = ease01(u / 0.25) - ease01((u - 0.75) / 0.25);
+  const sh = e * Math.sin(TAU * 3 * cl01((u - 0.28) / 0.44)) * (u > 0.28 && u < 0.72 ? 1 : 0);
+  for (const b of [A, B]) stand(b, 2, 0.45, u, e);
+  const Lh = armL(A), w = 2 * A.rig.head['upperarm01_L'].x;
+  faceOff(A, B, 'spine02', 0.95 * Lh, -0.25 * w, 0.25 * w);
+  A.settle(); B.settle();
+  const sy = (A.fkW(['upperarm01_R'])[0].y + B.fkW(['upperarm01_R'])[0].y) / 2;
+  const my = sy - 0.5 * Lh + 0.07 * sh;
+  for (const [X, sgn] of [[A, 1], [B, -1]]) {
+    const rest = X.fkW(['wrist_R'])[0], M = V3(0, my, sgn * 0.04 * Lh);
+    X.reach('R', rest.clone().lerp(M, e), X.left().multiplyScalar(-0.3).add(V3(0, -1, -0.1)), X.fwd().add(V3(0, 0.12, 0)), X.left());
+    hands(X, ['R'], 2 * e);
+    X.hang('L');
+  }
+}
+
+// high five (3 sn): sağ eller baş hizasında ortada çarpışır
+function pairHighFive(u, A, B) {
+  const e = ease01(u / 0.3) - ease01((u - 0.72) / 0.28), hit = Math.exp(-Math.pow((u - 0.42) / 0.05, 2));
+  for (const b of [A, B]) { stand(b, 3, 0.6, u, e); add(b.P, 'head', -2 * e, 0, 0); }
+  const Lh = armL(A), w = 2 * A.rig.head['upperarm01_L'].x;
+  faceOff(A, B, 'spine02', 1.0 * Lh, -0.25 * w, 0.25 * w);
+  A.settle(); B.settle();
+  const sy = (A.fkW(['upperarm01_R'])[0].y + B.fkW(['upperarm01_R'])[0].y) / 2;
+  for (const [X, sgn] of [[A, 1], [B, -1]]) {
+    const rest = X.fkW(['wrist_R'])[0], M = V3(-sgn * 0.03 * hit, sy + 0.25 * Lh, 0);
+    X.reach('R', rest.clone().lerp(M, e), X.left().multiplyScalar(-0.6).add(V3(0, -1, -0.2)), V3(0, 1, 0).add(X.fwd().multiplyScalar(0.2)), X.fwd());
+    X.hang('L');
+  }
+}
+
+function runPair(build, t, m, role) {
+  const male = role === 'M', self = new Body(m.rig), other = new Body(scaledRig(m.rig, male ? PAIR_RATIO : 1 / PAIR_RATIO));
+  other.dy = m.rig.ground - other.rig.ground;
+  const A = male ? self : other, B = male ? other : self;
+  build(t % 1, A, B);
+  return self.out();
+}
+const pairClips = (id, name, cat, dur, build) => [
+  { id: id + '_e', name: name + ' (erkek rolü)', cat, dur, fn: (t, m) => runPair(build, t, m, 'M') },
+  { id: id + '_k', name: name + ' (kadın rolü)', cat, dur, fn: (t, m) => runPair(build, t, m, 'F') },
+];
+
 export const CLIPS = [
   { id: 'bekleme', name: 'Bekleme', cat: 'temel', dur: 4, fn: idle },
   { id: 'yurume', name: 'Yürüme', cat: 'temel', dur: 1.1, fn: walk },
@@ -1609,6 +1745,9 @@ export const CLIPS = [
   { id: 'baslama', name: 'Yürümeye başlama / Durma', cat: 'gecis', dur: 5, fn: startStop },
   { id: 'kalkma', name: 'Oturmaya geçiş / Ayağa kalkma', cat: 'gecis', dur: 6, fn: sitStand },
   { id: 'donme', name: '90° / 180° Dönme', cat: 'gecis', dur: 6, fn: turnAround },
+  ...pairClips('cift_sarilma', 'Sarılma', 'cift', 4, pairHug),
+  ...pairClips('cift_elsikisma', 'El sıkışma', 'cift', 4, pairShake),
+  ...pairClips('cift_highfive', 'High five', 'cift', 3, pairHighFive),
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();

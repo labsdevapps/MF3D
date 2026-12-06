@@ -52,5 +52,15 @@ export class Rig {
     let mz = Infinity;
     for (let i = 0; i < tp.length; i += 3) if (tp[i + 2] < mz) mz = tp[i + 2];
     this.minZ = mz;
+    // göğüs derinliği (kök düzleminden öne / arkaya, çift hareketlerde temas mesafesi için)
+    const sy = H['spine02'].y, band = 0.03 * (H['head'].y - this.ground), hw = 0.3 * Math.abs(H['upperarm01_L'].x - H['upperarm01_R'].x);
+    let fz = -Infinity, bz = Infinity;
+    for (let i = 0; i < tp.length; i += 3) {
+      if (Math.abs(tp[i + 1] - sy) > band || Math.abs(tp[i]) > hw) continue;
+      if (tp[i + 2] > fz) fz = tp[i + 2];
+      if (tp[i + 2] < bz) bz = tp[i + 2];
+    }
+    const rz = this.rootPos.z;
+    this.chestF = isFinite(fz) ? fz - rz : 0.1 * this.legLen; this.chestB = isFinite(bz) ? rz - bz : 0.1 * this.legLen;
   }
 }
