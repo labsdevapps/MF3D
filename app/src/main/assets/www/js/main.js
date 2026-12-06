@@ -73,6 +73,17 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     }
     faceBox.insertAdjacentHTML('beforeend', '<label>Ağız açıklığı <span id="mouth_o">0</span></label><input id="mouth" type="range" min="0" max="100" value="0">');
     $('#mouth').addEventListener('input', e => { const v = +e.target.value; $('#mouth_o').textContent = v; view.setMouth(v / 100); });
+    // kaş + kirpik: biçim seçimi ve kaş rengi
+    const hv = data.hair.variants, opts = k => '<option value="">Yok</option>' + hv.filter(x => x.kind === k).map((x, i) => `<option value="${x.name}">${i + 1}</option>`).join('');
+    faceBox.insertAdjacentHTML('beforeend', `<label>Kaş biçimi</label><select id="browSel">${opts('brow')}</select><label>Kaş rengi</label><div class="sw" id="browRow"></div><label>Kirpik</label><select id="lashSel">${opts('lash')}</select>`);
+    for (const [name, hex] of [['Siyah', '#1c1613'], ['Koyu kahve', '#3b2a20'], ['Kahve', '#5a3d2b'], ['Sarı', '#b08a4a'], ['Gri', '#8a8782']]) {
+      const b = document.createElement('button'); b.dataset.k = hex; b.title = name; b.setAttribute('aria-label', name); b.style.background = hex;
+      b.onclick = () => { view.setBrowColor(hex); mark('#browRow', hex); }; $('#browRow').append(b);
+    }
+    $('#browSel').onchange = e => view.setHair('brow', e.target.value || null);
+    $('#lashSel').onchange = e => view.setHair('lash', e.target.value || null);
+    $('#browSel').value = 'eyebrow001'; $('#lashSel').value = 'eyelashes01'; mark('#browRow', '#3b2a20');
+    view.setHair('brow', 'eyebrow001'); view.setHair('lash', 'eyelashes01');
     $('#faceReset').onclick = () => {
       $('#mouth').value = 0; $('#mouth_o').textContent = '0'; view.setMouth(0);
       body.p.face = {};

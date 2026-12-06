@@ -12,3 +12,4 @@ Android uygulaması: bebekten yaşlıya, kız/erkek 3D insan karakteri (tek göv
 Not: Gövdede yer tutucu giysi kaplaması vardır ve kapatılamaz (çocuk güvenliği). Gerçek giysiler sonraki aşamada.
 - Yüz özellikleri (Görünüm tipi altında): göz rengi (7 renk), göz boyutu/açıklığı/aralığı/eğimi, kaş, burun, ağız, dudak, çene, yanak, kulak, alın, kafa genişliği. Göz küresi kodla üretilir ve GLB'ye yazılır.
 - Ağız: diş (üst/alt), dil ve ağız boşluğu (tools/mouth, CC0) yüz özelliklerinde 'Ağız açıklığı' kaydırıcısıyla çene kemiğini açar; GLB'ye çene dönüşü ve ağız ağı yazılır.
+- Kaş (12 biçim, 5 renk) ve kirpik (4 biçim): tools/hair (CC0), yüz özelliklerinde seçilir; GLB'ye yazılır.

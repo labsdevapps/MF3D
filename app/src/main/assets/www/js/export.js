@@ -15,7 +15,7 @@ export function buildGLB(view, ids) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   for (const n of ['normal', 'color', 'skinIndex', 'skinWeight'])
     geo.setAttribute(n, new THREE.BufferAttribute(src.attributes[n].array.slice(), src.attributes[n].itemSize));
-  geo.setIndex(new THREE.BufferAttribute(src.index.array.slice(), 1));
+  geo.setIndex(new THREE.BufferAttribute(src.index.array.slice(0, view.idxCount || src.index.array.length), 1));
   const rig = new Rig(view.d.skel);
   const tp = new Float32Array(view.tp.length);
   for (let i = 0; i < tp.length; i += 3) { tp[i] = view.tp[i] * k; tp[i + 1] = (view.tp[i + 1] + 8.2) * k; tp[i + 2] = view.tp[i + 2] * k; }

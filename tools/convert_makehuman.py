@@ -52,6 +52,7 @@ def read_mhclo(path):
         if p[0] == 'verts': mode = True; continue
         if not mode:
             if p[0] in ('x_scale', 'y_scale', 'z_scale'): scale[p[0][0]] = (int(p[1]), int(p[2]), float(p[3]))
+        elif not p[0].lstrip('-').isdigit(): continue          # verts'ten sonra gelen anahtar satırları (material vb.)
         elif len(p) == 1: rows.append(([int(p[0])] * 3, [1.0, 0.0, 0.0], [0.0, 0.0, 0.0]))
         elif len(p) == 9: rows.append(([int(x) for x in p[:3]], [float(x) for x in p[3:6]], [float(x) for x in p[6:9]]))
         else: raise SystemExit('mhclo satırı anlaşılmadı: ' + line)
@@ -299,3 +300,84 @@ with open(os.path.join(out, 'mouth.bin'), 'wb') as fo:
     fo.write(struct.pack('<I', len(hb))); fo.write(hb)
     for b in sec.values(): fo.write(b)
 print('ağız: diş', nT, 'dil', nG, 'boşluk', nC, 'üçgen', len(tris) // 3, 'mouth.bin', off // 1024, 'KB')
+
+# ---- kaş + kirpik: hair.bin ----
+# Kartlar alfa dokulu; doku kullanmamak için her kart yüzü ızgaraya bölünür, alfa'nın dolu olduğu hücreler tutulur.
+# Her köşe gövde yüzeyine (en yakın üçgen) 3 referans + ağırlık + ofset olarak yazılır (mouth.bin ile aynı biçim).
+import numpy as np
+from scipy.spatial import cKDTree
+HAIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hair')
+Vn = np.array(V[:nBody]); BT = []
+for f in body_faces + plate:
+    ids = [v for v, _ in f]
+    for i in range(1, len(ids) - 1): BT.append((ids[0], ids[i], ids[i + 1]))
+BT = np.array(BT); vtri = [[] for _ in range(nBody)]
+for k, t in enumerate(BT):
+    for v in t: vtri[v].append(k)
+tree = cKDTree(Vn)
+def closest_bary(p, a, b, c):
+    ab, ac, ap = b - a, c - a, p - a
+    n = np.cross(ab, ac); nn = n @ n
+    if nn < 1e-14: return None
+    # düzleme izdüşüm + barisentrik; üçgen dışındaysa içeri sıkıştır
+    q = p - (ap @ n) / nn * n
+    w1 = (np.cross(b - q, c - q) @ n) / nn; w2 = (np.cross(c - q, a - q) @ n) / nn; w3 = 1 - w1 - w2
+    w = np.clip([w1, w2, w3], 0, None); w /= w.sum()
+    pr = w[0] * a + w[1] * b + w[2] * c
+    return w, pr, np.linalg.norm(p - pr)
+def project(p):
+    _, nn_ = tree.query(p, k=6); cand = {t for v in nn_ for t in vtri[v]}; best = None
+    for t in cand:
+        a, b, c = Vn[BT[t][0]], Vn[BT[t][1]], Vn[BT[t][2]]
+        r = closest_bary(p, a, b, c)
+        if r and (best is None or r[2] < best[0]): best = (r[2], BT[t], r[0], r[1])
+    return best[1], best[2], best[3]
+SB = [abs(V[t_sc[a][0]][k] - V[t_sc[a][1]][k]) / t_sc[a][2] for k, a in enumerate('xyz')]   # ofset ölçeği (view.js ile aynı formül)
+variants, hrefs, hwts, hoffs, htris = [], [], [], [], []
+def build(kind, name, folder, N):
+    ov, ovt, of = read_obj(os.path.join(folder, name + '.obj'))
+    sc, rows = read_mhclo(os.path.join(folder, name + '.mhclo'))
+    img = Image.open(os.path.join(folder, name + '.png')).convert('RGBA'); W, H = img.size
+    alpha = np.array(img)[..., 3]
+    Sx = [abs(V[sc[a][0]][k] - V[sc[a][1]][k]) / sc[a][2] for k, a in enumerate('xyz')] if sc else [1, 1, 1]
+    P = np.array([sum(w[j] * np.array(V[ids[j]]) for j in range(3)) + np.array(o) * Sx for ids, w, o in rows])
+    UV = np.array(ovt)
+    def a_at(u, v): return alpha[min(H - 1, max(0, int((1 - v) * H))), min(W - 1, max(0, int(u * W)))]
+    key, pts, tris_ = {}, [], []
+    def vid(fi, i, j):
+        k = (fi, i, j)
+        if k not in key: key[k] = len(pts); pts.append(None)
+        return key[k]
+    for fi, face in enumerate(of):
+        c4 = [face[0], face[1], face[2], face[3] if len(face) > 3 else face[2]]
+        pp = [P[c[0]] for c in c4]; uu = [UV[c[1]] for c in c4]
+        def bil(a, b, c, d, s, t): return (a * (1 - s) + b * s) * (1 - t) + (d * (1 - s) + c * s) * t
+        for i in range(N):
+            for j in range(N):
+                uc = bil(uu[0], uu[1], uu[2], uu[3], (i + .5) / N, (j + .5) / N)
+                if a_at(*uc) < 128: continue
+                q = [vid(fi, i, j), vid(fi, i + 1, j), vid(fi, i + 1, j + 1), vid(fi, i, j + 1)]
+                for (ii, jj), k in zip(((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)), q):
+                    pts[k] = bil(pp[0], pp[1], pp[2], pp[3], ii / N, jj / N)
+                tris_ += [q[0], q[1], q[2], q[0], q[2], q[3], q[2], q[1], q[0], q[3], q[2], q[0]]   # çift yüzlü
+    base = len(hrefs) // 3
+    for p in pts:
+        ids, w, pr = project(np.array(p))
+        hrefs.extend(int(kmap[i]) for i in ids); hwts.extend(float(x) for x in w); hoffs.extend(float(x) for x in (np.array(p) - pr) / SB)
+    htris.extend(tris_)
+    variants.append({'kind': kind, 'name': name, 'nV': len(pts), 'nTri': len(tris_) // 3, 'vOff': base, 'tOff': len(htris) // 3 - len(tris_) // 3})
+    print(name, 'köşe', len(pts), 'üçgen', len(tris_) // 3)
+import glob
+for d in sorted(glob.glob(os.path.join(HAIR, 'eyebrows/*'))): build('brow', os.path.basename(d), d, 3)
+for d in sorted(glob.glob(os.path.join(HAIR, 'eyelashes/*'))): build('lash', os.path.basename(d), d, 2)
+sec = OrderedDict()
+sec['refs'] = pad4(array.array('H', hrefs).tobytes()); sec['wts'] = pad4(array.array('f', hwts).tobytes())
+sec['offs'] = pad4(array.array('f', hoffs).tobytes()); sec['tris'] = pad4(array.array('I', htris).tobytes())
+hh = {'variants': variants, 'scale': [[kmap[t_sc[a][0]], kmap[t_sc[a][1]], t_sc[a][2]] for a in 'xyz'], 'offsets': {}}
+off = 0
+for k, b in sec.items(): hh['offsets'][k] = off; off += len(b)
+hb = padj(json.dumps(hh).encode())
+with open(os.path.join(out, 'hair.bin'), 'wb') as fo:
+    fo.write(struct.pack('<I', len(hb))); fo.write(hb)
+    for b in sec.values(): fo.write(b)
+print('hair.bin', off // 1024, 'KB')

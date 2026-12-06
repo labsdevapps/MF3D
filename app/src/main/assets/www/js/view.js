@@ -29,11 +29,16 @@ export class View {
 
     const g = this.geo = new THREE.BufferGeometry();
     // köşe düzeni: [gövde nExp] + [sol göz küresi] + [sağ göz küresi] + [ağız: üst/alt diş, dil, boşluk]
-    const et = this.et = eyeTemplate(), mo = data.mouth, M0 = this.M0 = data.nExp + 2 * et.n, NV = this.NV = M0 + mo.n;
+    const et = this.et = eyeTemplate(), mo = data.mouth, M0 = this.M0 = data.nExp + 2 * et.n, HB0 = this.HB0 = M0 + mo.n;
+    const hv = data.hair.variants, big = k => hv.filter(x => x.kind === k).reduce((a, x) => Math.max(a, x.nV), 0);
+    const bigT = k => hv.filter(x => x.kind === k).reduce((a, x) => Math.max(a, x.nTri), 0);
+    this.slot = { brow: HB0, lash: HB0 + big('brow') };
+    const NV = this.NV = HB0 + big('brow') + big('lash');
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
-    const ix = new Uint16Array(data.tris.length + 2 * et.idx.length + mo.tris.length);
+    const ix = new Uint16Array(data.tris.length + 2 * et.idx.length + mo.tris.length + 3 * (bigT('brow') + bigT('lash')));
+    this.idxBase = data.tris.length + 2 * et.idx.length + mo.tris.length;
     ix.set(data.tris);
     for (let s = 0; s < 2; s++) for (let i = 0; i < et.idx.length; i++) ix[data.tris.length + s * et.idx.length + i] = et.idx[i] + data.nExp + s * et.n;
     for (let i = 0; i < mo.tris.length; i++) ix[data.tris.length + 2 * et.idx.length + i] = mo.tris[i] + M0;
@@ -66,7 +71,8 @@ export class View {
       si[e * 4] = jawB; sw[e * 4] = w; si[e * 4 + 1] = headB; sw[e * 4 + 1] = 1 - w;
       for (let c = 0; c < 3; c++) CA[e * 3 + c] = lin(mo.cols[i * 3 + c]);
     }
-    this.mouthOpen = 0;
+    this.mouthOpen = 0; this.sel = { brow: null, lash: null }; this.browColor = new THREE.Color('#3b2a20'); this.lashColor = new THREE.Color('#1a1411');
+    this.hn = new Float32Array(NV * 3);
     this.mn = new Float32Array(mo.n * 3);
     g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
@@ -160,7 +166,7 @@ export class View {
       const w = k < nBody ? cw[k] : 0;
       C[e3] = SKIN.r + (CLOTH.r - SKIN.r) * w; C[e3 + 1] = SKIN.g + (CLOTH.g - SKIN.g) * w; C[e3 + 2] = SKIN.b + (CLOTH.b - SKIN.b) * w;
     }
-    this.fitEyes(tp); this.fitMouth(tp);
+    this.nnPrev = nn; this.fitEyes(tp); this.fitMouth(tp); this.fitHair(tp);
     this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = this.geo.attributes.color.needsUpdate = true;
     this.top = (ymax - ymin) * heightScale;
     this.rig.fit(tp); this.rebuild(); this.draw();
@@ -206,6 +212,50 @@ export class View {
     for (let i = 0; i < mo.n; i++) {
       const l = Math.hypot(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]) || 1, o = (M0 + i) * 3;
       N[o] = n[i * 3] / l; N[o + 1] = n[i * 3 + 1] / l; N[o + 2] = n[i * 3 + 2] / l;
+    }
+  }
+  // Kaş / kirpik: seçili varyant slota yazılır (konum, renk, deri ağırlığı, üçgenler)
+  setHair(kind, name) {
+    this.sel[kind] = name ? this.d.hair.variants.find(x => x.name === name) : null;
+    const g = this.geo, H = this.d.hair, d = this.d, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array;
+    const ix = g.index.array; let n = this.idxBase;
+    for (const k of ['brow', 'lash']) {
+      const s = this.sel[k]; if (!s) continue;
+      const base = this.slot[k], col = k === 'brow' ? this.browColor : this.lashColor, C = g.attributes.color.array;
+      for (let i = 0; i < s.nV; i++) {
+        const e = base + i, acc = new Map();
+        for (let j = 0; j < 3; j++) {
+          const r = H.refs[(s.vOff + i) * 3 + j], w = H.wts[(s.vOff + i) * 3 + j];
+          if (r >= d.nBody) continue;
+          for (let q = 0; q < 4; q++) { const sw8 = d.skinW[r * 4 + q]; if (sw8) acc.set(d.skinIdx[r * 4 + q], (acc.get(d.skinIdx[r * 4 + q]) || 0) + w * sw8 / 255); }
+        }
+        const top = [...acc].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = top.reduce((a, b) => a + b[1], 0) || 1;
+        for (let q = 0; q < 4; q++) { si[e * 4 + q] = top[q] ? top[q][0] : 0; sw[e * 4 + q] = top[q] ? top[q][1] / tot : 0; }
+        C[e * 3] = col.r; C[e * 3 + 1] = col.g; C[e * 3 + 2] = col.b;
+      }
+      for (let i = 0; i < s.nTri * 3; i++) ix[n++] = H.tris[s.tOff * 3 + i] + base;
+    }
+    this.idxCount = n; g.setDrawRange(0, n);
+    g.index.needsUpdate = g.attributes.skinIndex.needsUpdate = g.attributes.skinWeight.needsUpdate = g.attributes.color.needsUpdate = true;
+    if (this.tp.some(x => x)) { this.fitHair(this.tp); this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true; }
+    this.draw();
+  }
+  setBrowColor(hex) { this.browColor.set(hex); this.setHair('brow', this.sel.brow && this.sel.brow.name); }
+  fitHair(tp) {
+    const H = this.d.hair, P = this.geo.attributes.position.array, N = this.geo.attributes.normal.array, nn = this.nnPrev;
+    if (!nn) return;
+    const S = [0, 1, 2].map(k => { const [a, b, den] = H.scale[k]; return Math.abs(tp[a * 3 + k] - tp[b * 3 + k]) / den; });
+    for (const k of ['brow', 'lash']) {
+      const s = this.sel[k]; if (!s) continue;
+      for (let i = 0; i < s.nV; i++) {
+        const r = (s.vOff + i) * 3, o = (this.slot[k] + i) * 3;
+        let nx = 0, ny = 0, nz = 0;
+        for (let c = 0; c < 3; c++) {
+          P[o + c] = tp[H.refs[r] * 3 + c] * H.wts[r] + tp[H.refs[r + 1] * 3 + c] * H.wts[r + 1] + tp[H.refs[r + 2] * 3 + c] * H.wts[r + 2] + H.offs[r + c] * S[c];
+          nx += nn[H.refs[r + c] * 3] * H.wts[r + c]; ny += nn[H.refs[r + c] * 3 + 1] * H.wts[r + c]; nz += nn[H.refs[r + c] * 3 + 2] * H.wts[r + c];
+        }
+        const l = Math.hypot(nx, ny, nz) || 1; N[o] = nx / l; N[o + 1] = ny / l; N[o + 2] = nz / l;
+      }
     }
   }
   // Ağız açıklığı (0..1): çene kemiğini X ekseninde döndürür (hareketlerdeki çene açma ile aynı yön)
