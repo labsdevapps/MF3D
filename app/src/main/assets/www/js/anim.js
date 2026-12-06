@@ -129,27 +129,32 @@ function sit(t, m) {
   return { P, y: -hipDrop(90, 0, m) };
 }
 
-// çömelme: ayaktan çömüp kalkan döngü (2,6 sn). Topuklar yerde, kollar öne (denge).
+// çömelme (2,6 sn): ayaktan çömüp kalkar. Açılar yan profil çizimine göre:
+// uyluk ~102° öne, baldır ~39° geriye eğik, gövde ~27° öne, kollar öne ve dirsek bükülü.
 function squat(t, m) {
   const P = {}, u = t % 1;
   const s = 0.5 - 0.5 * Math.cos(TAU * u);                          // 0: ayakta, 1: en çömük
-  const f = 100 * s, ph = -25 * s;
+  const f = 102 * s, ph = -39 * s;
   legsIn(P, 8);
   for (const k of ['L', 'R']) {
     legPose(P, k, f, ph);
-    swing(P, 'upperarm01_' + k, 85 * s);                            // kollar öne
-    add(P, 'upperarm01_' + k, 0, 0, -S[k] * (30 - 20 * s));
-    bend(P, 'lowerarm01_' + k, 10 * s);
+    P['upperarm01_' + k] = [0, 0, -S[k] * (30 + 40 * s)];           // kollar yanlardan içeri: eller birbirine yakın
+    swing(P, 'upperarm01_' + k, 48 * s);                            // kollar öne
+    bend(P, 'lowerarm01_' + k, -37 * s);                            // dirsek bükülü, önkol öne
   }
-  bend(P, 'spine04', 18 * s); bend(P, 'spine02', 8 * s); bend(P, 'neck01', -8 * s);
+  bend(P, 'spine04', 18 * s); bend(P, 'spine02', 9 * s); bend(P, 'neck01', -8 * s);
   return { P, y: -hipDrop(f, ph, m) };
 }
 
-// uzanma: sırt üstü, kollar yanda, bacaklar düz (4 sn, nefes alır).
+// uzanma: sırt üstü, eller gövde yanında yere doğru sarkık, bacaklar düz (4 sn, nefes alır).
 // Kök kemik -90° döner; vücudun en arka noktası (minZ) zemine oturtulur.
 function lie(t, m) {
   const P = {}, a = t * TAU, b = Math.sin(a);
-  armsDown(P, 25); legsIn(P, 4);
+  legsIn(P, 4);
+  for (const k of ['L', 'R']) {
+    // kollar gövde yanında; ön kolu (yukarı-aşağı) zemine doğru yatırır, dirsek düz
+    P['upperarm01_' + k] = [0, S[k] * 45, -S[k] * 75];
+  }
   add(P, 'spine03', 0.8 * b); add(P, 'spine02', 0.5 * b);           // nefes
   add(P, 'head', 0, 2 * Math.sin(a * 0.5), 0);
   const rig = m.rig;
