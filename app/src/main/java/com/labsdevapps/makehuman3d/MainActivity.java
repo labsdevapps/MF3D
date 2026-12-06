@@ -1,6 +1,13 @@
 package com.labsdevapps.makehuman3d;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.net.Uri;
@@ -49,6 +56,61 @@ public class MainActivity extends Activity {
 
     /** Sayfadan gelen dosyayı İndirilenler klasörüne yazar (yalnızca uygulamanın kendi sayfası erişir). */
     private class Bridge {
+        private <T> T onUi(final Callable<T> c, T dflt) {
+            try {
+                final FutureTask<T> f = new FutureTask<T>(c);
+                runOnUiThread(f);
+                return f.get(3, TimeUnit.SECONDS);
+            } catch (Exception e) { return dflt; }
+        }
+
+        /** Hazır metni panoya kopyalar. */
+        @JavascriptInterface
+        public boolean copyText(final String text) {
+            return onUi(new Callable<Boolean>() {
+                public Boolean call() {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(ClipData.newPlainText("karakter", text));
+                    return true;
+                }
+            }, false);
+        }
+
+        /** Panodaki metni döndürür (kullanıcı butona bastığında). */
+        @JavascriptInterface
+        public String pasteText() {
+            return onUi(new Callable<String>() {
+                public String call() {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    ClipData d = cm.getPrimaryClip();
+                    if (d == null || d.getItemCount() == 0) return "";
+                    CharSequence t = d.getItemAt(0).coerceToText(MainActivity.this);
+                    return t == null ? "" : t.toString();
+                }
+            }, "");
+        }
+
+        /** Yalnızca sabit üç yapay zekâ uygulamasını açar (yüklü değilse web sayfası). */
+        @JavascriptInterface
+        public String openAi(final String which) {
+            String p = null, u = null;
+            if ("claude".equals(which)) { p = "com.anthropic.claude"; u = "https://claude.ai/new"; }
+            else if ("chatgpt".equals(which)) { p = "com.openai.chatgpt"; u = "https://chatgpt.com/"; }
+            else if ("gemini".equals(which)) { p = "com.google.android.apps.bard"; u = "https://gemini.google.com/app"; }
+            final String pkg = p, url = u;
+            if (pkg == null) return "yok";
+            return onUi(new Callable<String>() {
+                public String call() {
+                    Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+                    String how = "app";
+                    if (i == null) { i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)); how = "web"; }
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                    return how;
+                }
+            }, "hata");
+        }
+
         @JavascriptInterface
         public String saveFile(String name, String mime, String base64) {
             try {

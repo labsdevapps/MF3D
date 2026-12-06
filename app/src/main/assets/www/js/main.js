@@ -193,6 +193,134 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     };
     $('#toggle').onclick = () => { $('#panel').classList.toggle('closed'); syncInset(); };
     addEventListener('resize', syncInset);
+    // ---- Yazıyla karakter: hazır metin -> Claude/ChatGPT/Gemini -> JSON cevap -> uygulama ----
+    const HAIR_C = { black: '#1c1613', darkbrown: '#3b2a20', brown: '#6a4630', red: '#8a3f1f', blond: '#c9a35a', gray: '#9a9893' };
+    const BROW_C = { black: '#1c1613', darkbrown: '#3b2a20', brown: '#5a3d2b', blond: '#b08a4a', gray: '#8a8782' };
+    const CLOTH_C = { original: '', black: '#2a2a2e', gray: '#8d8f94', red: '#c0392b', pink: '#d96fa0', blue: '#2f6fb5', green: '#3f8f4f', yellow: '#e0b830', brown: '#7a5230' };
+    const GENDER_TR = { male: 'erkek', female: 'kadın', unisex: 'herkes' };
+    const clothList = kind => data.clothes.variants.filter(v => v.kind === kind).map(v => v.name + ' (' + (GENDER_TR[v.gender] || v.gender) + ': ' + (CLOTH_NAMES[v.name] || v.name) + ')').join(', ');
+    const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || {}).name || 'none';
+    const buildPrompt = wish => {
+      const faceEx = {}; for (const [k] of FACE) faceEx[k] = 0;
+      const example = { age: 35, gender: 100, weight: 50, muscle: 50, height: 100, race: 'eu', body: 'standard', eye: 'brown', hair: 'short02', hair_color: 'darkbrown', brow_color: 'darkbrown', face: faceEx, suit: firstCloth('suit'), suit_color: 'original', shoes: firstCloth('shoes'), shoes_color: 'black', hat: 'none', hat_color: 'original', not: '' };
+      return [
+        'Bir 3B insan karakter uygulaması için aşağıdaki isteğe göre karakter ayarlarını hazırla.',
+        '',
+        'İSTEĞİM: ' + wish,
+        '',
+        'KURALLAR:',
+        '- Cevap olarak SADECE tek bir JSON nesnesi yaz. Başka açıklama, başlık veya yorum yazma.',
+        '- Aşağıdaki tüm alanları doldur. İstekte belirtilmeyen alanları makul, ortalama değerlerle doldur (rastgele değil).',
+        '- Uygulamada olmayan bir şey istenirse (örneğin gözlük, sakal) en yakın seçeneği seç ve "not" alanına bir cümleyle neyin olmadığını yaz.',
+        '- Yalnızca aşağıda verilen değerleri kullan.',
+        '',
+        'ALANLAR:',
+        'age: yaş, 1-90 arası tam sayı',
+        'gender: 0 = kadın, 100 = erkek (0-100 arası tam sayı)',
+        'weight: kilo, 0 = çok zayıf, 50 = normal, 100 = çok kilolu',
+        'muscle: kas, 0 = çok zayıf yapılı, 50 = normal, 100 = çok kaslı',
+        'height: boy yüzdesi, 90-110 arası (100 = ortalama)',
+        'race: eu (Avrupalı), as (Asyalı), af (Afrikalı), mix (karışık)',
+        'body: standard veya muscle (muscle yalnızca belirgin kaslı bir gövde isteniyorsa)',
+        'eye: brown, hazel, amber, green, blue, gray, black',
+        'hair: none veya ' + data.hair.variants.filter(v => v.kind === 'hair').map(v => v.name + ' (' + (hairNames[v.name] || v.name) + ')').join(', '),
+        'hair_color: black, darkbrown, brown, red, blond, gray',
+        'brow_color: black, darkbrown, brown, blond, gray',
+        'face: şu 16 anahtarla -100 ile 100 arası sayılar (0 = ortalama; çoğu için -50 ile 50 arası yeterli): ' + FACE.map(([k, n]) => k + ' (' + n + ')').join(', '),
+        'suit: none veya ' + clothList('suit'),
+        'shoes: none veya ' + clothList('shoes'),
+        'hat: none veya ' + clothList('hat'),
+        '(Erkek karakter için yalnızca erkek ve herkes giysilerini, kadın karakter için yalnızca kadın ve herkes giysilerini seç. Kıyafet belirtilmediyse suit için sade bir günlük takım, shoes için uygun bir ayakkabı seç, hat için none yaz.)',
+        'suit_color, shoes_color, hat_color: original, black, gray, red, pink, blue, green, yellow, brown',
+        'not: kısa Türkçe not (yoksa boş metin)',
+        '',
+        'ÖRNEK ÇIKTI BİÇİMİ (yalnızca biçim içindir, değerleri isteğime göre değiştir):',
+        JSON.stringify(example)
+      ].join('\n');
+    };
+    const parseReply = t => {
+      const s = String(t || ''), a = s.indexOf('{'), b = s.lastIndexOf('}');
+      if (a < 0 || b <= a) throw new Error('Cevapta JSON bulunamadı');
+      const raw = s.slice(a, b + 1);
+      let o;
+      try { o = JSON.parse(raw); } catch (e) {
+        try { o = JSON.parse(raw.replace(/[\u201c\u201d]/g, '"')); } catch (e2) { throw new Error('Cevap okunamadı: yapay zekânın cevabının tamamını kopyala'); }
+      }
+      if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('Geçersiz cevap');
+      return o;
+    };
+    const num = (v, lo, hi) => { const n = typeof v === 'string' ? parseFloat(v) : v; return typeof n === 'number' && isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
+    const pick = (v, list) => { const s = typeof v === 'string' ? v.trim().toLowerCase() : ''; return list.includes(s) ? s : null; };
+    const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+    const applyChar = async o => {
+      let n;
+      if ((n = num(o.gender, 0, 100)) !== null) body.p.gender = n / 100;
+      if ((n = num(o.age, 1, 90)) !== null) body.p.age = ageFromYears(n);
+      if ((n = num(o.weight, 0, 100)) !== null) { body.p.weight = n / 100; $('#weight').value = Math.round(n); }
+      if ((n = num(o.muscle, 0, 100)) !== null) { body.p.muscle = n / 100; $('#muscle').value = Math.round(n); }
+      if ((n = num(o.height, 90, 110)) !== null) { heightScale = n / 100; $('#height').value = Math.round(n); $('#heightOut').textContent = Math.round(n) + '%'; }
+      const rc = pick(o.race, ['eu', 'as', 'af', 'mix']);
+      if (rc) { body.p.race = { eu: [0, 0, 1], as: [0, 1, 0], af: [1, 0, 0], mix: [1 / 3, 1 / 3, 1 / 3] }[rc]; mark('#raceRow', rc); }
+      if (o.face && typeof o.face === 'object' && !Array.isArray(o.face)) {
+        body.p.face = {};
+        for (const [k] of FACE) {
+          const v = Math.round(num(o.face[k], -100, 100) || 0);
+          if (v) body.p.face[k] = v / 100;
+          $('#f_' + k).value = v; faceOut[k].textContent = v > 0 ? '+' + v : v;
+        }
+      }
+      refresh(true);
+      await nextFrame(); await nextFrame();   // cinsiyete göre giysi/vücut listeleri dolsun
+      const ey = pick(o.eye, Object.keys(EYE_COLORS)); if (ey) setEye(ey);
+      if (typeof o.hair === 'string') {
+        const h = o.hair.trim().toLowerCase(), names = data.hair.variants.filter(v => v.kind === 'hair').map(v => v.name);
+        const name = (h === 'none' || h === '') ? '' : names.includes(h) ? h : null;
+        if (name !== null) { $('#hairSel').value = name; view.setHair('hair', name || null); }
+      }
+      const hc = pick(o.hair_color, Object.keys(HAIR_C));
+      if (hc) { view.setHairColor(HAIR_C[hc]); mark('#hairRow', HAIR_C[hc]); }
+      const bc = pick(o.brow_color, Object.keys(BROW_C)) || (hc ? (hc === 'red' ? 'brown' : hc) : null);
+      if (bc) { view.setBrowColor(BROW_C[bc]); mark('#browRow', BROW_C[bc]); }
+      const bd = pick(o.body, ['standard', 'muscle']);
+      if (bd) {
+        const sel = $('#bodySel'), opt = [...sel.options].find(x => x.value !== '');
+        const v = bd === 'muscle' && opt ? opt.value : '';
+        sel.value = v; view.setBody(v || null);
+      }
+      for (const [kind, id, rowId] of [['suit', 'suitSel', 'suitRow'], ['shoes', 'shoeSel', 'shoeRow'], ['hat', 'hatSel', 'hatRow']]) {
+        const sel = $('#' + id);
+        if (typeof o[kind] === 'string') {
+          const t = o[kind].trim().toLowerCase(), val = t === 'none' ? '' : t;
+          if (val === '' || [...sel.options].some(x => x.value === val)) { sel.value = val; view.setCloth(kind, val || null); }
+        }
+        const cc = pick(o[kind + '_color'], Object.keys(CLOTH_C));
+        if (cc) { view.setClothColor(kind, CLOTH_C[cc] || null); mark('#' + rowId, CLOTH_C[cc]); }
+      }
+      refresh();
+      toast(typeof o.not === 'string' && o.not.trim() ? o.not.trim().slice(0, 240) : 'Karakter hazır');
+    };
+    const bridge = window.AndroidBridge;
+    const AI_URL = { claude: 'https://claude.ai/new', chatgpt: 'https://chatgpt.com/', gemini: 'https://gemini.google.com/app' };
+    const copyTxt = async t => { try { if (bridge && bridge.copyText) return !!bridge.copyText(t); await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } };
+    const pasteTxt = async () => { try { if (bridge && bridge.pasteText) return String(bridge.pasteText() || ''); return await navigator.clipboard.readText(); } catch (e) { return ''; } };
+    document.querySelectorAll('#aiRow button').forEach(b => b.onclick = async () => {
+      const wish = $('#wish').value.trim();
+      if (!wish) { toast('Önce istediğin karakteri yaz'); return; }
+      if (!(await copyTxt(buildPrompt(wish)))) { toast('Metin kopyalanamadı'); return; }
+      toast('Metin kopyalandı. Yapay zekâda yapıştır, gelen cevabı kopyalayıp buraya dön.');
+      if (bridge && bridge.openAi) bridge.openAi(b.dataset.ai); else window.open(AI_URL[b.dataset.ai], '_blank');
+    });
+    $('#applyChar').onclick = async () => {
+      const btn = $('#applyChar'); btn.disabled = true;
+      try {
+        let t = $('#reply').value.trim();
+        if (!t) t = (await pasteTxt()).trim();
+        if (!t) throw new Error('Cevap bulunamadı: yapay zekânın cevabını kopyala');
+        if (t.includes('İSTEĞİM:')) throw new Error('Panoda hâlâ hazır metin var: yapay zekânın cevabını kopyala');
+        await applyChar(parseReply(t));
+        $('#reply').value = '';
+      } catch (e) { toast(e.message || String(e)); } finally { btn.disabled = false; }
+    };
     mark('#raceRow', 'eu');
     window.mh = { view, body };
     $('#loading').remove(); refresh(true); requestAnimationFrame(() => requestAnimationFrame(syncInset));
