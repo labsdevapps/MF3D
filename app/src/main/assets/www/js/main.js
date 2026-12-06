@@ -203,8 +203,19 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     // 18 yas alti karakterlere uygunsuz giysi engeli
 const MINOR_BLOCK = /tube|halter|strapless|straplez|camisole|keyhole|cut_?out|tank|bodice|bikini|swim|lingerie|corset|bra|micro|mini|slip|sheer|lace|backless|plunge|crop/i;
 function minorSafe(o) {
-  if (!(o && Number(o.age) < 18)) return o;
-  const safeOf = kind => { const v = (data.clothes.variants || []).find(x => x.kind === kind && !MINOR_BLOCK.test(x.name)); return v ? v.name : 'none'; };
+  if (!o) return o;
+  const fem = Number(o.gender) < 50;
+  const okG = g => !g || g === 'unisex' || (fem ? g === 'female' : g === 'male');
+  for (const kind of ['suit', 'shoes', 'hat', 'pants']) {
+    const cur = (data.clothes.variants || []).find(x => x.kind === kind && x.name === o[kind]);
+    if (cur && !okG(cur.gender)) {
+      const alt = (data.clothes.variants || []).find(x => x.kind === kind && okG(x.gender));
+      o[kind] = alt ? alt.name : 'none';
+    }
+  }
+  if (!fem && o.hair && /long/i.test(o.hair)) o.hair = 'short02';
+  if (!(Number(o.age) < 18)) return o;
+  const safeOf = kind => { const v = (data.clothes.variants || []).find(x => x.kind === kind && !MINOR_BLOCK.test(x.name) && okG(x.gender)); return v ? v.name : 'none'; };
   for (const kind of ['suit', 'hat', 'shoes', 'pants']) {
     if (o[kind] && o[kind] !== 'none' && MINOR_BLOCK.test(o[kind])) o[kind] = safeOf(kind);
   }
