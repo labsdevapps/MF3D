@@ -102,8 +102,8 @@ function crawl(t, m) {
   for (const k of ['L', 'R']) {
     const th = a + (k === 'L' ? 0 : Math.PI);                       // sol el ile sağ diz birlikte
     const hand = Math.sin(th), knee = Math.sin(th + Math.PI);
-    armHand(P, k, m.rig, new THREE.Vector3(S[k] * 0.12, -1, 0.1 + 0.25 * hand),
-      new THREE.Vector3(S[k] * 0.1, -1, 0.05 + 0.25 * hand), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -S[k], 0),
+        armHand(P, k, m.rig, new THREE.Vector3(S[k] * 0.12, -1, 0.1 + 0.25 * hand),
+      new THREE.Vector3(S[k] * 0.1, -1, 0.05 + 0.25 * hand), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, S[k], 0),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(phi * D, 0, 0, 'XYZ')));
     add(P, 'upperleg01_' + k, -phi - 20 * knee);                    // uyluk yere dik
     bend(P, 'lowerleg01_' + k, 85 + 8 * Math.max(0, knee));
