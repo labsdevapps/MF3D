@@ -320,12 +320,10 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     $('#applyChar').onclick = async () => {
       const btn = $('#applyChar'); btn.disabled = true;
       try {
-        let t = $('#reply').value.trim();
-        if (!t) t = (await pasteTxt()).trim();
-        if (!t) throw new Error('Cevap bulunamadı: yapay zekânın cevabını kopyala');
+        const t = (await pasteTxt()).trim();
+        if (!t) throw new Error('Pano boş: yapay zekânın cevabını kopyala');
         if (t.includes('İSTEĞİM:')) throw new Error('Panoda hâlâ hazır metin var: yapay zekânın cevabını kopyala');
         await applyChar(parseReply(t));
-        $('#reply').value = '';
       } catch (e) { toast(e.message || String(e)); } finally { btn.disabled = false; }
     };
     mark('#raceRow', 'eu');
