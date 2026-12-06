@@ -214,6 +214,14 @@ function minorSafe(o) {
     }
   }
   if (!fem && o.hair && /long/i.test(o.hair)) o.hair = 'short01';
+  // Iskelet eslesmesi dusuk kiyafetler gecici olarak devre disi (kopuk/delik gorunumu)
+  const BAD_CLOTH = ['toigo_fisherman_sweater', 'skalldyrssuppe_tube_top_funky_colors', 'cortu_cargo_pants', 'cortu_jeans_shorts', 'toigo_wool_pants', 'toigo_bodice-style_top'];
+  for (const kind of ['suit', 'shoes', 'hat', 'pants']) {
+    if (BAD_CLOTH.includes(o[kind])) {
+      const alt = (data.clothes.variants || []).find(x => x.kind === kind && !BAD_CLOTH.includes(x.name) && okG(x.gender));
+      o[kind] = alt ? alt.name : 'none';
+    }
+  }
   if (!(Number(o.age) < 18)) return o;
   const safeOf = kind => { const v = (data.clothes.variants || []).find(x => x.kind === kind && !MINOR_BLOCK.test(x.name) && okG(x.gender)); return v ? v.name : 'none'; };
   for (const kind of ['suit', 'hat', 'shoes', 'pants']) {
