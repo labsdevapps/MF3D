@@ -9,6 +9,7 @@ Kullanım:
   body_mesh.bin   : gövde ağı (konum, UV, üçgenler) + başlık JSON
   targets.bin     : int16 nicemlenmiş köşe farkları
   targets.json    : hedef adı -> {offset, scale} (makro hedefler + face-<özellik>-neg/pos yüz hedefleri)
+  mouth.bin       : diş (üst/alt), dil ve ağız boşluğu ağları (konum = gövde köşelerine bağlı uyum verisi)
 """
 import sys, os, json, struct, array
 from collections import OrderedDict
@@ -31,10 +32,53 @@ for line in open(os.path.join(src, '3dobjs/base.obj')):
 body_faces = [f for g, f in faces if g == 'body']
 body_set = sorted({v for f in body_faces for v, _ in f})
 joint_set = sorted({v for g, f in faces if g and g.startswith('joint-') for v, _ in f} - set(body_set))
-kept = body_set + joint_set            # saklanan köşeler (gövde + eklem yardımcıları)
+
+# ---- ağız: diş + dil dosyaları (tools/mouth, CC0) ----
+MOUTH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mouth')
+def read_obj(path):
+    v, vt, f = [], [], []
+    for line in open(path):
+        p = line.split()
+        if not p: continue
+        if p[0] == 'v': v.append(tuple(map(float, p[1:4])))
+        elif p[0] == 'vt': vt.append(tuple(map(float, p[1:3])))
+        elif p[0] == 'f': f.append([tuple((int(x.split('/')[i]) - 1) if len(x.split('/')) > i and x.split('/')[i] else -1 for i in (0, 1)) for x in p[1:]])
+    return v, vt, f
+def read_mhclo(path):
+    scale, rows, mode = {}, [], False
+    for line in open(path):
+        if line.startswith('#') or not line.strip(): continue
+        p = line.split()
+        if p[0] == 'verts': mode = True; continue
+        if not mode:
+            if p[0] in ('x_scale', 'y_scale', 'z_scale'): scale[p[0][0]] = (int(p[1]), int(p[2]), float(p[3]))
+        elif len(p) == 1: rows.append(([int(p[0])] * 3, [1.0, 0.0, 0.0], [0.0, 0.0, 0.0]))
+        elif len(p) == 9: rows.append(([int(x) for x in p[:3]], [float(x) for x in p[3:6]], [float(x) for x in p[6:9]]))
+        else: raise SystemExit('mhclo satırı anlaşılmadı: ' + line)
+    return scale, rows
+t_sc, t_rows = read_mhclo(os.path.join(MOUTH, 'teeth_base/teeth_base.mhclo'))
+g_sc, g_rows = read_mhclo(os.path.join(MOUTH, 'tongue01/tongue01.mhclo'))
+mouth_ids = {i for r in t_rows + g_rows for i in r[0]} | {i for a, b, _ in t_sc.values() for i in (a, b)}
+extra = sorted(mouth_ids - set(body_set) - set(joint_set))
+
+kept = body_set + joint_set + extra    # saklanan köşeler (gövde + eklem yardımcıları + diş/dil yardımcıları)
 kmap = {v: i for i, v in enumerate(kept)}
 nBody = len(body_set)
 assert body_set == list(range(nBody)), 'gövde köşeleri 0..N-1 değil'
+
+# Dudaklar arasındaki kapalı temas levhası (y~6.61, ön tarafta) çıkarılır; çene açılınca ağız gerçekten açılır.
+def _plate(f):
+    pts = [V[v] for v, _ in f]
+    c = [sum(p[i] for p in pts) / len(pts) for i in range(3)]
+    n = [0.0, 0.0, 0.0]
+    for i in range(len(pts)):
+        a, b = pts[i], pts[(i + 1) % len(pts)]
+        n[0] += (a[1] - b[1]) * (a[2] + b[2]); n[1] += (a[2] - b[2]) * (a[0] + b[0]); n[2] += (a[0] - b[0]) * (a[1] + b[1])
+    ln = (n[0] ** 2 + n[1] ** 2 + n[2] ** 2) ** 0.5 or 1
+    return abs(c[0]) < 0.27 and 6.598 < c[1] < 6.625 and c[2] > 1.37 and abs(n[1]) / ln > 0.5
+plate = [f for f in body_faces if _plate(f)]
+body_faces = [f for f in body_faces if not _plate(f)]
+print('dudak levhası yüzü:', len(plate))
 
 # genişletilmiş köşeler: (konum, uv) çiftleri; üçgenleme
 exp, expmap, tris = [], {}, []
@@ -50,6 +94,7 @@ for f in body_faces:
 assert len(exp) < 65536
 
 def pad4(b): return b + b'\0' * ((-len(b)) % 4)
+def padj(b): return b + b' ' * ((-len(b)) % 4)      # JSON başlığı: boşlukla doldurulur (JSON.parse sondaki NUL'u kabul etmez)
 sections = OrderedDict()
 sections['basePos'] = pad4(array.array('f', [c for v in kept for c in V[v]]).tobytes())
 sections['expPos'] = pad4(array.array('H', [kmap[v] for v, _ in exp]).tobytes())
@@ -59,7 +104,7 @@ hdr = {'nKept': len(kept), 'nBody': nBody, 'nExp': len(exp), 'nTri': len(tris) /
 off = 0
 for k, b in sections.items():
     hdr['offsets'][k] = off; off += len(b)
-hb = pad4(json.dumps(hdr).encode())
+hb = padj(json.dumps(hdr).encode())
 with open(os.path.join(out, 'body_mesh.bin'), 'wb') as fo:
     fo.write(struct.pack('<I', len(hb))); fo.write(hb)
     for b in sections.values(): fo.write(b)
@@ -182,3 +227,75 @@ for v, l in enumerate(infl):
         sidx[v * 4 + j] = b; swt[v * 4 + j] = qq
 open(os.path.join(out, 'skin.bin'), 'wb').write(bytes(sidx) + bytes(swt))
 print('kemik', len(order), 'skin.bin', (len(sidx) + len(swt)) // 1024, 'KB; ağırlıksız köşe', sum(1 for l in infl if not l))
+
+# ---- ağız: mouth.bin (diş + dil + ağız boşluğu) ----
+# Her köşe: 3 referans gövde köşesi (saklanan sıra no), 3 ağırlık, 3 ofset -> konum = Σ w·V[ref] + ofset·S
+# (S: MakeHuman proxy.py ile aynı: eksen başına |V[a]-V[b]| / payda). Çene ağırlığı: 0 = kafa kemiği, 255 = çene kemiği.
+from PIL import Image
+LOWER = set(range(14992, 15060))               # helper-lower-teeth köşeleri
+def sample(img, uv):
+    w, h = img.size
+    x = min(w - 1, max(0, int(uv[0] * w))); y = min(h - 1, max(0, int((1 - uv[1]) * h)))
+    return img.getpixel((x, y))[:3]
+def part_colors(objpath, imgpath):
+    v, vt, f = read_obj(objpath); img = Image.open(imgpath).convert('RGBA')
+    col, tris = [None] * len(v), []
+    for face in f:
+        for a, b in face:
+            if col[a] is None and b >= 0: col[a] = sample(img, vt[b])
+        for i in range(1, len(face) - 1): tris += [face[0][0], face[i][0], face[i + 1][0]]
+    return len(v), [c or (255, 255, 255) for c in col], tris
+nT, tcol, ttri = part_colors(os.path.join(MOUTH, 'teeth_base/teeth_base.obj'), os.path.join(MOUTH, 'teeth_base/teeth.png'))
+nG, gcol, gtri = part_colors(os.path.join(MOUTH, 'tongue01/tongue01.obj'), os.path.join(MOUTH, 'tongue01/tongue01_diffuse.png'))
+assert nT == len(t_rows) and nG == len(g_rows), (nT, len(t_rows), nG, len(g_rows))
+S0 = [abs(V[t_sc[a][0]][k] - V[t_sc[a][1]][k]) / t_sc[a][2] for k, a in enumerate('xyz')]
+
+# ağız boşluğu: dişlerin arkasında, koyu kırmızı, içe bakan yarı saydam olmayan kabuk (yalnızca ağız açılınca görünür)
+import math
+CC, CR, CRING, CSEG = (0.0, 6.62, 0.93), (0.36, 0.32, 0.62), 8, 14
+cpos, ctri = [], []
+for r in range(CRING + 1):
+    th = math.pi * r / CRING
+    for j in range(CSEG):
+        ph = 2 * math.pi * j / CSEG
+        cpos.append((CC[0] + CR[0] * math.sin(th) * math.cos(ph), CC[1] + CR[1] * math.cos(th), CC[2] + CR[2] * math.sin(th) * math.sin(ph)))
+for r in range(CRING):
+    for j in range(CSEG):
+        a, b, c, d = r * CSEG + j, r * CSEG + (j + 1) % CSEG, (r + 1) * CSEG + j, (r + 1) * CSEG + (j + 1) % CSEG
+        for tri in ((a, c, b), (b, c, d)):
+            p0, p1, p2 = (cpos[i] for i in tri)
+            u = [p1[i] - p0[i] for i in range(3)]; w = [p2[i] - p0[i] for i in range(3)]
+            n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]
+            cen = [(p0[i] + p1[i] + p2[i]) / 3 for i in range(3)]
+            if sum(n[i] * (CC[i] - cen[i]) for i in range(3)) < 0: tri = (tri[0], tri[2], tri[1])
+            ctri += list(tri)
+nC = len(cpos)
+
+crow = [([15069] * 3, [1.0, 0.0, 0.0], [(p[k] - V[15069][k]) / S0[k] for k in range(3)]) for p in cpos]
+cjaw = [round(255 * min(1, max(0, (6.66 - p[1]) / 0.2))) for p in cpos]
+
+refs, wts, offs, cols, jaws = [], [], [], [], []
+def add_part(rows, col, jawfn):
+    for i, ((ids, w, o), c) in enumerate(zip(rows, col)):
+        refs.extend(kmap[x] for x in ids); wts.extend(w); offs.extend(o); cols.extend(c); jaws.append(jawfn(i, ids))
+add_part(t_rows, tcol, lambda i, ids: 255 if ids[0] in LOWER else 0)
+add_part(g_rows, gcol, lambda i, ids: 255)
+cc = (74, 21, 25)
+add_part(crow, [cc] * nC, lambda i, ids: cjaw[i])
+tris = list(ttri) + [nT + x for x in gtri] + [nT + nG + x for x in ctri]
+sec = OrderedDict()
+sec['refs'] = pad4(array.array('H', refs).tobytes())
+sec['wts'] = pad4(array.array('f', wts).tobytes())
+sec['offs'] = pad4(array.array('f', offs).tobytes())
+sec['cols'] = pad4(bytes(cols))
+sec['jaws'] = pad4(bytes(jaws))
+sec['tris'] = pad4(array.array('H', tris).tobytes())
+mh = {'nT': nT, 'nG': nG, 'nC': nC, 'nTri': len(tris) // 3, 'nTeethTri': len(ttri) // 3, 'nTongueTri': len(gtri) // 3,
+      'scale': [[kmap[t_sc[a][0]], kmap[t_sc[a][1]], t_sc[a][2]] for a in 'xyz'], 'offsets': {}}
+off = 0
+for k, b in sec.items(): mh['offsets'][k] = off; off += len(b)
+hb = padj(json.dumps(mh).encode())
+with open(os.path.join(out, 'mouth.bin'), 'wb') as fo:
+    fo.write(struct.pack('<I', len(hb))); fo.write(hb)
+    for b in sec.values(): fo.write(b)
+print('ağız: diş', nT, 'dil', nG, 'boşluk', nC, 'üçgen', len(tris) // 3, 'mouth.bin', off // 1024, 'KB')

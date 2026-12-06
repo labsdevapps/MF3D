@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFExporter } from '../lib/GLTFExporter.js';
 import { Rig } from './rig.js';
 import { CLIPS, buildClip } from './anim.js';
+import { JAW_MAX } from './view.js';
 
 // Geçerli vücudu, seçilen hareketlerle .glb olarak üretir (metre cinsinden, ayaklar y=0'da).
 // Kaplama (giysi) rengi köşe renklerinde yazılı olduğu için dosyada da bulunur.
@@ -19,6 +20,8 @@ export function buildGLB(view, ids) {
   const tp = new Float32Array(view.tp.length);
   for (let i = 0; i < tp.length; i += 3) { tp[i] = view.tp[i] * k; tp[i + 1] = (view.tp[i + 1] + 8.2) * k; tp[i + 2] = view.tp[i + 2] * k; }
   rig.fit(tp);
+  const jaw = rig.byName['jaw'];                // ağız açıklığı: çene kemiği dönüşü dosyaya yazılır (dinlenme duruşu)
+  if (jaw && view.mouthOpen) jaw.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), view.mouthOpen * JAW_MAX * Math.PI / 180);
   const mat = new THREE.MeshStandardMaterial({ name: 'MakeHuman', vertexColors: true, roughness: 0.75, metalness: 0 });
   const mesh = new THREE.SkinnedMesh(geo, mat); mesh.name = 'MakeHuman3D';
   mesh.add(rig.root); mesh.bind(rig.skeleton, new THREE.Matrix4());

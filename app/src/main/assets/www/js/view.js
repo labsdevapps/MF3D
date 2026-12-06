@@ -6,6 +6,7 @@ import { CLIPS, buildClip } from './anim.js';
 import { eyeTemplate, eyeColors } from './eye.js';
 
 const SKIN = new THREE.Color('#d9a891'), CLOTH = new THREE.Color('#4f6f9f');
+export const JAW_MAX = 25;   // çene en çok kaç derece açılır (kaydırıcı 100)
 const EYE_FIT = 0.97;   // göz küresi yarıçapı = göz çukuruna en yakın köşe uzaklığı x bu oran
 
 export class View {
@@ -27,14 +28,15 @@ export class View {
     floor.position.y = -8.2; this.scene.add(floor);
 
     const g = this.geo = new THREE.BufferGeometry();
-    // köşe düzeni: [gövde nExp] + [sol göz küresi] + [sağ göz küresi]
-    const et = this.et = eyeTemplate(), NV = this.NV = data.nExp + 2 * et.n;
+    // köşe düzeni: [gövde nExp] + [sol göz küresi] + [sağ göz küresi] + [ağız: üst/alt diş, dil, boşluk]
+    const et = this.et = eyeTemplate(), mo = data.mouth, M0 = this.M0 = data.nExp + 2 * et.n, NV = this.NV = M0 + mo.n;
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NV * 3), 3));
-    const ix = new Uint16Array(data.tris.length + 2 * et.idx.length);
+    const ix = new Uint16Array(data.tris.length + 2 * et.idx.length + mo.tris.length);
     ix.set(data.tris);
     for (let s = 0; s < 2; s++) for (let i = 0; i < et.idx.length; i++) ix[data.tris.length + s * et.idx.length + i] = et.idx[i] + data.nExp + s * et.n;
+    for (let i = 0; i < mo.tris.length; i++) ix[data.tris.length + 2 * et.idx.length + i] = mo.tris[i] + M0;
     g.setIndex(new THREE.BufferAttribute(ix, 1));
     const si = new Uint16Array(NV * 4), sw = new Float32Array(NV * 4);
     for (let e = 0; e < data.nExp; e++) {
@@ -55,6 +57,17 @@ export class View {
       for (let i = 0; i < et.n; i++) { const e = data.nExp + s * et.n + i; si[e * 4] = bone; sw[e * 4] = 1; }
       return { head, cand: Uint16Array.from(cand), first: data.nExp + s * et.n };
     });
+    // ağız köşeleri: çene (jaw) ve kafa (head) kemiği arasında; alt diş + dil + boşluk tabanı çeneyle iner
+    const jawB = data.skel.findIndex(b => b.name === 'jaw'), headB = data.skel.findIndex(b => b.name === 'head');
+    const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    const CA = g.attributes.color.array;
+    for (let i = 0; i < mo.n; i++) {
+      const e = M0 + i, w = mo.jaws[i] / 255;
+      si[e * 4] = jawB; sw[e * 4] = w; si[e * 4 + 1] = headB; sw[e * 4 + 1] = 1 - w;
+      for (let c = 0; c < 3; c++) CA[e * 3 + c] = lin(mo.cols[i * 3 + c]);
+    }
+    this.mouthOpen = 0;
+    this.mn = new Float32Array(mo.n * 3);
     g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
     this.rig = new Rig(data.skel);
@@ -147,7 +160,7 @@ export class View {
       const w = k < nBody ? cw[k] : 0;
       C[e3] = SKIN.r + (CLOTH.r - SKIN.r) * w; C[e3 + 1] = SKIN.g + (CLOTH.g - SKIN.g) * w; C[e3 + 2] = SKIN.b + (CLOTH.b - SKIN.b) * w;
     }
-    this.fitEyes(tp);
+    this.fitEyes(tp); this.fitMouth(tp);
     this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = this.geo.attributes.color.needsUpdate = true;
     this.top = (ymax - ymin) * heightScale;
     this.rig.fit(tp); this.rebuild(); this.draw();
@@ -172,6 +185,39 @@ export class View {
       }
     }
   }
+  // Ağız: diş/dil/boşluk köşeleri = referans köşelerin ağırlıklı toplamı + ofset x ölçek (MakeHuman proxy uyumu), normaller üçgenlerden
+  fitMouth(tp) {
+    const mo = this.d.mouth, P = this.geo.attributes.position.array, N = this.geo.attributes.normal.array, M0 = this.M0, n = this.mn;
+    const S = [0, 1, 2].map(k => { const [a, b, den] = mo.scale[k]; return Math.abs(tp[a * 3 + k] - tp[b * 3 + k]) / den; });
+    const { refs, wts, offs } = mo;
+    for (let i = 0; i < mo.n; i++) {
+      const o = (M0 + i) * 3;
+      for (let k = 0; k < 3; k++)
+        P[o + k] = tp[refs[i * 3] * 3 + k] * wts[i * 3] + tp[refs[i * 3 + 1] * 3 + k] * wts[i * 3 + 1] + tp[refs[i * 3 + 2] * 3 + k] * wts[i * 3 + 2] + offs[i * 3 + k] * S[k];
+    }
+    n.fill(0);
+    const t = mo.tris;
+    for (let f = 0; f < t.length; f += 3) {
+      const a = (M0 + t[f]) * 3, b = (M0 + t[f + 1]) * 3, c = (M0 + t[f + 2]) * 3;
+      const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const q of [t[f], t[f + 1], t[f + 2]]) { n[q * 3] += nx; n[q * 3 + 1] += ny; n[q * 3 + 2] += nz; }
+    }
+    for (let i = 0; i < mo.n; i++) {
+      const l = Math.hypot(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]) || 1, o = (M0 + i) * 3;
+      N[o] = n[i * 3] / l; N[o + 1] = n[i * 3 + 1] / l; N[o + 2] = n[i * 3 + 2] / l;
+    }
+  }
+  // Ağız açıklığı (0..1): çene kemiğini X ekseninde döndürür (hareketlerdeki çene açma ile aynı yön)
+  applyJaw() {
+    const j = this.rig.byName['jaw'];
+    if (!j || !this.mouthOpen) return;
+    j.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), this.mouthOpen * JAW_MAX * Math.PI / 180));
+  }
+  setMouth(v) {
+    this.mouthOpen = v;
+    if (!this.cur) { this.rig.reset(); this.applyJaw(); this.draw(); }
+  }
   // Göz rengi: iris/göz akı renkleri köşe renginde (GLB'ye de yazılır)
   setEyeColor(key) {
     const C = this.geo.attributes.color, col = eyeColors(this.et, key);
@@ -182,10 +228,12 @@ export class View {
   rebuild() {
     this.rig.reset();
     if (this.mixer) { this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.mesh); this.mixer = null; }
-    if (!this.cur) return;
-    this.mixer = new THREE.AnimationMixer(this.mesh);
-    this.mixer.clipAction(buildClip(CLIPS.find(c => c.id === this.cur), this.rig)).play();
-    this.mixer.update(this._t || 0);
+    if (this.cur) {
+      this.mixer = new THREE.AnimationMixer(this.mesh);
+      this.mixer.clipAction(buildClip(CLIPS.find(c => c.id === this.cur), this.rig)).play();
+      this.mixer.update(this._t || 0);
+    }
+    this.applyJaw();
   }
   play(id) {
     this.cur = id; this._t = 0; this.rebuild(); this.clock.getDelta();
@@ -196,7 +244,8 @@ export class View {
     if (!this.cur) { this._loop = false; return; }
     const dt = Math.min(this.clock.getDelta(), 0.1);
     this._t = (this._t || 0) + dt;
-    this.mixer.update(dt);
+    const jaw = this.rig.byName['jaw']; if (jaw) jaw.quaternion.identity();   // hareket çeneyi sürmüyorsa birikmesin
+    this.mixer.update(dt); this.applyJaw();
     this.r.render(this.scene, this.cam);
     requestAnimationFrame(() => this.tick());
   }

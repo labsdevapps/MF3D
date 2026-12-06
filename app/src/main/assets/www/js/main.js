@@ -71,7 +71,10 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
         const v = +e.target.value; body.p.face[k] = v / 100; faceOut[k].textContent = v > 0 ? '+' + v : v; refresh();
       });
     }
+    faceBox.insertAdjacentHTML('beforeend', '<label>Ağız açıklığı <span id="mouth_o">0</span></label><input id="mouth" type="range" min="0" max="100" value="0">');
+    $('#mouth').addEventListener('input', e => { const v = +e.target.value; $('#mouth_o').textContent = v; view.setMouth(v / 100); });
     $('#faceReset').onclick = () => {
+      $('#mouth').value = 0; $('#mouth_o').textContent = '0'; view.setMouth(0);
       body.p.face = {};
       for (const [k] of FACE) { $('#f_' + k).value = 0; faceOut[k].textContent = '0'; }
       refresh();
