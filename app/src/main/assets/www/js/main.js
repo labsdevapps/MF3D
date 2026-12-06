@@ -308,7 +308,12 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     document.querySelectorAll('#aiRow button').forEach(b => b.onclick = async () => {
       const wish = $('#wish').value.trim();
       if (!wish) { toast('Önce istediğin karakteri yaz'); return; }
-      if (!(await copyTxt(buildPrompt(wish)))) { toast('Metin kopyalanamadı'); return; }
+      const prompt = buildPrompt(wish);
+      const copied = await copyTxt(prompt);
+      let how = '';
+      try { if (bridge && bridge.shareToAi) how = String(bridge.shareToAi(b.dataset.ai, prompt)); } catch (e) { how = ''; }
+      if (how === 'share') { toast('Metin yapay zekâya gönderildi. Gönder\'e bas, cevabı kopyalayıp buraya dön.'); return; }
+      if (!copied) { toast('Metin kopyalanamadı'); return; }
       toast('Metin kopyalandı. Yapay zekâda yapıştır, gelen cevabı kopyalayıp buraya dön.');
       if (bridge && bridge.openAi) bridge.openAi(b.dataset.ai); else window.open(AI_URL[b.dataset.ai], '_blank');
     });

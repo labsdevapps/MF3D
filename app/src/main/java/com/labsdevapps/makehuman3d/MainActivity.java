@@ -111,6 +111,30 @@ public class MainActivity extends Activity {
             }, "hata");
         }
 
+        /** Metni paylaşım ile seçilen yapay zekâ uygulamasının mesaj kutusuna doldurur ("share"); olmazsa "hata". */
+        @JavascriptInterface
+        public String shareToAi(final String which, final String text) {
+            String p = null;
+            if ("claude".equals(which)) p = "com.anthropic.claude";
+            else if ("chatgpt".equals(which)) p = "com.openai.chatgpt";
+            else if ("gemini".equals(which)) p = "com.google.android.apps.bard";
+            if (p == null || text == null || text.length() > 60000) return "yok";
+            final String pkg = p;
+            return onUi(new Callable<String>() {
+                public String call() {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_SEND);
+                        i.setType("text/plain");
+                        i.setPackage(pkg);
+                        i.putExtra(Intent.EXTRA_TEXT, text);
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                        return "share";
+                    } catch (Exception e) { return "hata"; }
+                }
+            }, "hata");
+        }
+
         @JavascriptInterface
         public String saveFile(String name, String mime, String base64) {
             try {
