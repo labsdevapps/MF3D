@@ -24,6 +24,7 @@ function refresh(fit = false) {
   raf = requestAnimationFrame(() => {
     raf = 0;
     view.update(body.apply(), body.p.age, heightScale);
+    { const cc = CLIPS.find(c => c.id === view.cur); if (cc && cc.adult && body.years() < 18) view.play(null); }
     if (fit) view.fit();
     $('#yearsOut').textContent = Math.round(body.years()) + ' yaş';
     $('#age').value = Math.round(body.years());
@@ -179,7 +180,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
       for (const c of CLIPS.filter(x => x.cat === cat.id)) {
         const row = document.createElement('div'); row.className = 'anim';
         row.innerHTML = `<button data-id="${c.id}">${c.name}</button><input type="checkbox" aria-label="${c.name} GLB'ye ekle">`;
-        row.firstChild.onclick = () => { view.play(c.id); setOn(c.id); if (c.cat === 'cift') toast('Çift hareket: eş görünmez. Erkek ve kadın rolünü ayrı GLB olarak dışa aktarıp sahnede aynı orijine koyun.'); };
+        row.firstChild.onclick = () => { if (c.adult && body.years() < 18) return toast('Bu hareket yalnızca 18 yaş ve üzeri karakterler için açıktır.'); view.play(c.id); setOn(c.id); if (c.cat === 'cift') toast('Çift hareket: eş görünmez. Erkek ve kadın rolünü ayrı GLB olarak dışa aktarıp sahnede aynı orijine koyun.'); };
         row.lastChild.onchange = e => e.target.checked ? chosen.add(c.id) : chosen.delete(c.id);
         box.append(row);
       }
@@ -188,7 +189,8 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     $('#export').onclick = async () => {
       const btn = $('#export'); btn.disabled = true;
       try {
-        const ids = CLIPS.filter(c => chosen.has(c.id)).map(c => c.id);
+        const minor = body.years() < 18, ids = CLIPS.filter(c => chosen.has(c.id) && !(c.adult && minor)).map(c => c.id);
+        if (minor && CLIPS.some(c => chosen.has(c.id) && c.adult)) toast('18 yaş altı karakterde yetişkin hareketleri dışa aktarılmaz.');
         const buf = await buildGLB(view, ids);
         const name = `${Math.round(body.years())}yas_${body.p.gender < 0.5 ? 'kadin' : 'erkek'}.glb`;
         toast(await saveGLB(buf, name) + (ids.length ? ` (${ids.length} hareket)` : ' (hareketsiz)'));

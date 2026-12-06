@@ -1618,9 +1618,13 @@ const hands = (b, ks, flat = 1) => { for (const k of ks) for (const f of [2, 3, 
 function pairHug(u, A, B) {
   const e = ease01(u / 0.28) - ease01((u - 0.76) / 0.24), sq = e * (0.5 - 0.5 * Math.cos(TAU * 2 * u));
   for (const b of [A, B]) { stand(b, 4 + 7 * e + 1.5 * sq, 0.6, u, e); add(b.P, 'head', 2 * e, -28 * e, 4 * e); }
-  const w = 2 * A.rig.head['upperarm01_L'].x;
   faceOff(A, B, 'spine02', 0.25 - 0.08 * sq);
   A.settle(); B.settle();
+  hugArms(A, B, e);
+}
+// iki kol karşı bedenin sırtına dolanır (e: 0 kollar iner, 1 sırtta)
+function hugArms(A, B, e) {
+  const w = 2 * A.rig.head['upperarm01_L'].x;
   const arms = (X, Y) => {
     for (const [k, lvl, lx] of [['R', 'spine01', 0.30], ['L', 'spine03', -0.22]]) {
       const sx = S[k], back = Y.onTorso(lvl, [lx * w, 0, -Y.back(lvl) - 0.05]);
@@ -1667,6 +1671,43 @@ function pairHighFive(u, A, B) {
   }
 }
 
+// uzun dudak öpücüğü (6 sn, yalnızca yetişkin): yüz yüze, kollar sırtta, başlar karşıt yöne eğik, dudaklar buluşur ve bir süre kalır
+const setKissPose = (b, ln, hp, yaw, roll) => {
+  b.P = {}; standLegs(b.P, b.m); torso(b.P, ln, 0, 0);
+  bend(b.P, 'neck01', hp * 0.5); bend(b.P, 'head', hp * 0.5); add(b.P, 'head', 0, yaw, roll);
+};
+const mouthW = b => { const [a, c] = b.fkW(['oris01', 'oris02']); return a.add(c).multiplyScalar(0.5); };
+// gövde eğimi ve baş eğimini, ağız hedefe değene kadar ayarlar (koordinat inişi)
+function kissSolve(b, T, yaw, roll) {
+  let ln = 12, hp = 0, c = Infinity; const st = [8, 8];
+  const cost = (l, h) => { setKissPose(b, l, h, yaw, roll); const d = mouthW(b).sub(T); d.z = 0; return d.length(); };
+  c = cost(ln, hp);
+  for (let it = 0; it < 16; it++) {
+    for (let p = 0; p < 2; p++) for (const sg of [1, -1]) {
+      const l = Math.min(30, Math.max(0, ln + (p === 0 ? sg * st[0] : 0))), h = Math.min(40, Math.max(-40, hp + (p === 1 ? sg * st[1] : 0)));
+      const cc = cost(l, h); if (cc < c) { c = cc; ln = l; hp = h; }
+    }
+    st[0] *= 0.7; st[1] *= 0.7;
+  }
+  setKissPose(b, ln, hp, yaw, roll);
+  return { ln, hp, dz: T.z - mouthW(b).z };   // başı çevirmek ağızları yana kaydırır: gövde yanal kayarak telafi eder
+}
+function pairKiss(u, A, B) {
+  const e = ease01(u / 0.3) - ease01((u - 0.8) / 0.2), yaw = -14, roll = -4;
+  for (const b of [A, B]) setKissPose(b, 14, 0, 0, 0);
+  faceOff(A, B, 'spine02', 0.25);
+  A.settle(); B.settle();
+  const T = mouthW(A).add(mouthW(B)).multiplyScalar(0.5);
+  const sA = kissSolve(A, T.clone().add(V3(-0.06, 0, 0)), yaw, roll), sB = kissSolve(B, T.clone().add(V3(0.06, 0, 0)), yaw, roll);
+  const mv = 1.5 * Math.sin(TAU * 3 * u) * e;
+  for (const [b, s] of [[A, sA], [B, sB]]) {
+    b.place(b.wx, b.wz + e * s.dz, b.yaw);
+    setKissPose(b, 3 + e * (s.ln - 3), e * s.hp, e * yaw, e * roll + mv);
+    face(b.P, b.rig, { smile: 0, lid: 0.9 * e });
+  }
+  hugArms(A, B, e);
+}
+
 function runPair(build, t, m, role) {
   const male = role === 'M', self = new Body(m.rig), other = new Body(scaledRig(m.rig, male ? PAIR_RATIO : 1 / PAIR_RATIO));
   other.dy = m.rig.ground - other.rig.ground;
@@ -1674,9 +1715,9 @@ function runPair(build, t, m, role) {
   build(t % 1, A, B);
   return self.out();
 }
-const pairClips = (id, name, cat, dur, build) => [
-  { id: id + '_e', name: name + ' (erkek rolü)', cat, dur, fn: (t, m) => runPair(build, t, m, 'M') },
-  { id: id + '_k', name: name + ' (kadın rolü)', cat, dur, fn: (t, m) => runPair(build, t, m, 'F') },
+const pairClips = (id, name, cat, dur, build, adult = false) => [
+  { id: id + '_e', name: name + ' (erkek rolü)', cat, dur, adult, fn: (t, m) => runPair(build, t, m, 'M') },
+  { id: id + '_k', name: name + ' (kadın rolü)', cat, dur, adult, fn: (t, m) => runPair(build, t, m, 'F') },
 ];
 
 export const CLIPS = [
@@ -1748,6 +1789,7 @@ export const CLIPS = [
   ...pairClips('cift_sarilma', 'Sarılma', 'cift', 4, pairHug),
   ...pairClips('cift_elsikisma', 'El sıkışma', 'cift', 4, pairShake),
   ...pairClips('cift_highfive', 'High five', 'cift', 3, pairHighFive),
+  ...pairClips('cift_opusme', 'Uzun dudaktan öpüşme (18+)', 'cift', 6, pairKiss, true),
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
