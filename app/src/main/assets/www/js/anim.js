@@ -146,20 +146,35 @@ function squat(t, m) {
   return { P, y: -hipDrop(f, ph, m) };
 }
 
-// uzanma: sırt üstü, eller gövde yanında yere doğru sarkık, bacaklar düz (4 sn, nefes alır).
+// Kolu, kemiğin GERÇEK dinlenme yönüne göre "dünyada verilen yöne" çevirir.
+// Böylece iskelet kolunun hangi yöne baktığına bakılmadan kol istenen yere iner.
+const _qa = new THREE.Quaternion(), _dr = new THREE.Vector3(), _tr = new THREE.Vector3();
+function armToWorldDir(P, k, rig, worldDir, qRootInv) {
+  const up = rig.head['upperarm01_' + k], lo = rig.head['lowerarm01_' + k];
+  _dr.copy(lo).sub(up).normalize();                                 // dinlenmede kolun yönü
+  _tr.copy(worldDir).normalize().applyQuaternion(qRootInv);         // kök dönüşü geri alınmış hedef yön
+  _qa.setFromUnitVectors(_dr, _tr);
+  const e = new THREE.Euler().setFromQuaternion(_qa, 'XYZ');
+  P['upperarm01_' + k] = [e.x / D, e.y / D, e.z / D];
+}
+
+// uzanma: sırt üstü, eller gövde yanında zemine yakın, bacaklar düz (4 sn, nefes alır).
 // Kök kemik -90° döner; vücudun en arka noktası (minZ) zemine oturtulur.
+const LIE_ROOT = [-90, 0, 0];
 function lie(t, m) {
   const P = {}, a = t * TAU, b = Math.sin(a);
   legsIn(P, 4);
+  const qRoot = new THREE.Quaternion().setFromEuler(new THREE.Euler(LIE_ROOT[0] * D, LIE_ROOT[1] * D, LIE_ROOT[2] * D, 'XYZ'));
+  const qInv = qRoot.clone().invert();
+  const rig = m.rig;
   for (const k of ['L', 'R']) {
-    // kollar gövde yanında; ön kolu (yukarı-aşağı) zemine doğru yatırır, dirsek düz
-    P['upperarm01_' + k] = [0, S[k] * 45, -S[k] * 75];
+    // dünyada: kol gövde yanında, neredeyse düz, vücut boyunca ayaklara doğru
+    armToWorldDir(P, k, rig, new THREE.Vector3(S[k] * 0.12, -0.22, 1), qInv);
   }
   add(P, 'spine03', 0.8 * b); add(P, 'spine02', 0.5 * b);           // nefes
   add(P, 'head', 0, 2 * Math.sin(a * 0.5), 0);
-  const rig = m.rig;
   const y = rig.ground - rig.rootPos.y - (rig.minZ - rig.rootPos.z) + 0.003 * m.legLen * b;
-  return { P, y, rootRot: [-90, 0, 0] };
+  return { P, y, rootRot: LIE_ROOT };
 }
 
 export const CATEGORIES = [
