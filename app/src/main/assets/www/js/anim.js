@@ -1441,6 +1441,7 @@ export const CATEGORIES = [
   { id: 'spor', name: '10. Spor ve kondisyon' },
   { id: 'gecis', name: '11. Geçiş ve dönüş' },
   { id: 'cift', name: '12. Çift hareketler' },
+  { id: 'yetiskin', name: '13. +18 Yetişkin (çift)' },
 ];
 // dur: döngü süresi (sn)
 // ---- Sosyal etkileşim hareketleri (tek karakter; karşıdaki kişi kameranın önünde varsayılır) ----
@@ -1708,6 +1709,58 @@ function pairKiss(u, A, B) {
   hugArms(A, B, e);
 }
 
+// ---- Kategori 13: +18 (yetişkin) çift hareketleri ----
+// el beline (4 sn): yüz yüze yakın; erkek sağ eliyle kadının beline, kadın sol eliyle erkeğin omzuna dokunur
+function pairWaist(u, A, B) {
+  const e = ease01(u / 0.3) - ease01((u - 0.78) / 0.22), w = 2 * A.rig.head['upperarm01_L'].x;
+  for (const b of [A, B]) { stand(b, 3 + 3 * e, 0.7, u, e); add(b.P, 'head', 0, -8 * e, -3 * e); }
+  faceOff(A, B, 'spine02', 0.45);
+  A.settle(); B.settle();
+  const reachOn = (X, Y, k, bone, lx, ly, side) => {
+    const sx = S[k], rest = X.fkW(['wrist_' + k])[0], tgt = Y.onTorso(bone, [lx, ly, 0]);
+    X.reach(k, rest.clone().lerp(tgt, e), X.left().multiplyScalar(-sx * 0.7).add(V3(0, -0.8, -0.1)), side ? Y.fwd().multiplyScalar(-0.6).add(V3(0, -0.3, 0)) : V3(0, 0.9, 0).add(X.fwd().multiplyScalar(0.2)), side ? Y.left().multiplyScalar(-sx * 1) : X.fwd().multiplyScalar(1));
+  };
+  // erkek sağı = +Z = kadının sol yanı; kadın sol eli erkeğin sağ omzuna
+  reachOn(A, B, 'R', 'spine03', 0.30 * w, 0, true);
+  reachOn(B, A, 'L', 'spine01', -0.40 * w, 0.2, false);
+  A.hang('L'); B.hang('R');
+}
+
+// el ele tutuşma (5 sn): yan yana, aynı yöne bakar; erkek sağ eli kadının sol eliyle birleşir
+function pairHoldHands(u, A, B) {
+  const e = ease01(u / 0.25) - ease01((u - 0.8) / 0.2), w = 2 * A.rig.head['upperarm01_L'].x;
+  for (const b of [A, B]) { stand(b, 2, 0.6, u, e); b.place(0, 0, 0); }
+  A.place(0.65 * w, 0, 0); B.place(-0.65 * w, 0, 0);
+  add(A.P, 'head', 0, -10 * e, 0); add(B.P, 'head', 0, 10 * e, 0);
+  A.settle(); B.settle();
+  for (const b of [A, B]) b.hang(b === A ? 'R' : 'L');
+  const ra = A.fkW(['wrist_R'])[0], rb = B.fkW(['wrist_L'])[0], sw = 0.03 * Math.sin(TAU * 2 * u) * e;
+  const M = ra.clone().add(rb).multiplyScalar(0.5); M.y += 0.15; M.z += 0.2;
+  A.reach('R', ra.clone().lerp(M.clone().add(V3(0.05, sw, 0)), e), V3(0, -0.5, -1), V3(0, -1, 0.4), V3(-1, 0, 0));
+  B.reach('L', rb.clone().lerp(M.clone().add(V3(-0.05, sw, 0)), e), V3(0, -0.5, -1), V3(0, -1, 0.4), V3(1, 0, 0));
+  hands(A, ['R'], 1.5 * e); hands(B, ['L'], 1.5 * e);
+  A.hang('L'); B.hang('R');
+}
+
+// omuz masajı (6 sn): erkek arkada, kadının omuzlarını yoğurur; kadın başı hafif öne, gözler kapalı
+function pairMassage(u, A, B) {
+  const e = ease01(u / 0.2) - ease01((u - 0.85) / 0.15), w = 2 * A.rig.head['upperarm01_L'].x, Lh = armL(A);
+  stand(A, 6 * e, 0.4, u, e); stand(B, 3 * e, 0.5, u, e);
+  add(B.P, 'head', 6 * e, 0, 0); face(B.P, B.rig, { smile: 0.4 * e, lid: 0.9 * e });
+  A.place(0, 0, 0); B.place(0, 0, 0);
+  const az = A.fkW(['spine02'])[0].z + A.front('spine02'), bz = B.fkW(['spine02'])[0].z - B.back('spine02');
+  B.place(0, (az + 0.1 * Lh) - bz, 0);
+  A.settle(); B.settle();
+  const ph = TAU * 3 * u;
+  for (const k of ['L', 'R']) {
+    const sx = S[k], sh = B.fkW(['shoulder01_' + k])[0];
+    const tgt = sh.clone().add(V3(-sx * 0.25, 0.1 + 0.05 * Math.sin(ph + (k === 'L' ? 0 : Math.PI)), -0.1 + 0.12 * Math.cos(ph + (k === 'L' ? 0 : Math.PI))));
+    const rest = A.fkW(['wrist_' + k])[0];
+    A.reach(k, rest.clone().lerp(tgt, e), V3(sx * 0.7, -1, -0.2), V3(-sx * 0.5, -0.3, 0.8), V3(0, -1, 0));
+    B.hang(k);
+  }
+}
+
 function runPair(build, t, m, role) {
   const male = role === 'M', self = new Body(m.rig), other = new Body(scaledRig(m.rig, male ? PAIR_RATIO : 1 / PAIR_RATIO));
   other.dy = m.rig.ground - other.rig.ground;
@@ -1789,7 +1842,10 @@ export const CLIPS = [
   ...pairClips('cift_sarilma', 'Sarılma', 'cift', 4, pairHug),
   ...pairClips('cift_elsikisma', 'El sıkışma', 'cift', 4, pairShake),
   ...pairClips('cift_highfive', 'High five', 'cift', 3, pairHighFive),
-  ...pairClips('cift_opusme', 'Uzun dudaktan öpüşme (18+)', 'cift', 6, pairKiss, true),
+  ...pairClips('cift_opusme', 'Uzun dudaktan öpüşme', 'yetiskin', 6, pairKiss, true),
+  ...pairClips('cift_bel', 'Elini beline koyma', 'yetiskin', 4, pairWaist, true),
+  ...pairClips('cift_elele', 'El ele tutuşma', 'yetiskin', 5, pairHoldHands, true),
+  ...pairClips('cift_masaj', 'Omuz masajı', 'yetiskin', 6, pairMassage, true),
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();

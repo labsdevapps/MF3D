@@ -180,7 +180,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
       for (const c of CLIPS.filter(x => x.cat === cat.id)) {
         const row = document.createElement('div'); row.className = 'anim';
         row.innerHTML = `<button data-id="${c.id}">${c.name}</button><input type="checkbox" aria-label="${c.name} GLB'ye ekle">`;
-        row.firstChild.onclick = () => { if (c.adult && body.years() < 18) return toast('Bu hareket yalnızca 18 yaş ve üzeri karakterler için açıktır.'); view.play(c.id); setOn(c.id); if (c.cat === 'cift') toast('Çift hareket: eş görünmez. Erkek ve kadın rolünü ayrı GLB olarak dışa aktarıp sahnede aynı orijine koyun.'); };
+        row.firstChild.onclick = () => { if (c.adult && body.years() < 18) return toast('Bu hareket yalnızca 18 yaş ve üzeri karakterler için açıktır.'); view.play(c.id); setOn(c.id); if (c.cat === 'cift' || c.cat === 'yetiskin') toast('Çift hareket: eş görünmez. Erkek ve kadın rolünü ayrı GLB olarak dışa aktarıp sahnede aynı orijine koyun.'); };
         row.lastChild.onchange = e => e.target.checked ? chosen.add(c.id) : chosen.delete(c.id);
         box.append(row);
       }
