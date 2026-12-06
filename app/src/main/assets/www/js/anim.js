@@ -275,7 +275,7 @@ function point(t, m) {
     new THREE.Vector3(sx * 0.2, -0.05, 1), new THREE.Vector3(sx * 0.15, -0.05, 1),
     new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, sx, 0), IDQ, 'finger2-3');   // işaret parmağı ucu hedef yöne bakar
   curl(P, 'R', m.rig, 3, [80, 90, 60]); curl(P, 'R', m.rig, 4, [80, 90, 60]); curl(P, 'R', m.rig, 5, [85, 95, 65]);   // işaret dışındaki parmaklar kıvrık
-  curl(P, 'R', m.rig, 1, [0, 10, 10], 60);                               // başparmak kıvrık parmakların yanında
+  curl(P, 'R', m.rig, 1, [-25, 0, 0], 50);                               // başparmak işaret parmağının yanına yatar, yumruktan sarkmaz
   add(P, 'spine03', 0.8 * b);
   return { P, y: -0.002 * m.legLen * b };
 }
