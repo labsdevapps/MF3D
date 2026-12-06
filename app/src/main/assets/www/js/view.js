@@ -78,8 +78,8 @@ export class View {
     g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
     this.rig = new Rig(data.skel);
-    this.matSkin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 });   // gövde: cilt dokusu
-    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });        // diğer parçalar: düz renk
+    this.matSkin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, polygonOffset: true, polygonOffsetFactor: 12, polygonOffsetUnits: 12 });   // gövde: cilt dokusu
+    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 });        // diğer parçalar: düz renk
     const uvA = new Float32Array(NV * 2); uvA.set(data.expUV.subarray(0, data.nExp * 2)); g.setAttribute('uv', new THREE.BufferAttribute(uvA, 2));
     g.addGroup(0, data.tris.length, 0); g.addGroup(data.tris.length, ix.length - data.tris.length, 1);
     this.mesh = new THREE.SkinnedMesh(g, [this.matSkin, this.mat]); this.mesh.name = 'MakeHuman3D';
