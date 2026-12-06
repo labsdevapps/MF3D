@@ -1947,6 +1947,40 @@ function pairGoodnight(u, A, B) {
   hands(A, ['L', 'R'], 0.5); hands(B, ['L', 'R'], 0.4);
 }
 
+// ---- Kategori 13 (devam): uyuyan çift ----
+// uyuyan çift (6 sn, nefes alır): yatakta yan yana, yüz yüze yatarlar; kafalar aynı yastıkta, bacaklar hafif kıvrık;
+// erkek sol kolunu kadının boynunun altına koyar, sağ kolunu beline sarar; kadın sol kolunu erkeğin sırtına dolar, sağ elini göğsüne koyar
+function pairSleep(u, A, B) {
+  const L = A.m.legLen, br = Math.sin(TAU * 2 * u), bedY = A.rig.ground + A.dy + 0.5 * L;
+  const side = (b, up) => {
+    b.P = {}; legsIn(b.P, 4);
+    for (const k of ['L', 'R']) legPose(b.P, k, k === up ? 42 : 22, k === up ? -42 : -30);
+    torso(b.P, 6, 0);
+    add(b.P, 'spine03', 1.0 * br); add(b.P, 'spine02', 0.6 * br);
+    bend(b.P, 'neck01', 8); bend(b.P, 'head', 4);
+    face(b.P, b.rig, { smile: 0.2, lid: 0.95 });
+  };
+  side(A, 'R'); side(B, 'L');
+  // yan yatış: erkek sol yanı üstüne -Z'ye, kadın sağ yanı üstüne +Z'ye bakar; başlar -X'te
+  const qOf = (X, Y, Z) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+  A.place(0, 0.1 * L, 0); B.place(0, -0.1 * L, 0);
+  A.orient(qOf(V3(0, -1, 0), V3(-1, 0, 0), V3(0, 0, -1)));
+  B.orient(qOf(V3(0, 1, 0), V3(-1, 0, 0), V3(0, 0, 1)));
+  for (const b of [A, B]) setRootY(b, bedY + 0.45 * 2 * b.rig.head['upperarm01_L'].x + 0.004 * L * br);
+  // göğüs yüzeyleri arasında küçük boşluk; başlar aynı hizada
+  const sA = A.fkW(['spine02'])[0].z - A.front('spine02'), sB = B.fkW(['spine02'])[0].z + B.front('spine02');
+  B.wz += (sA - sB) - 0.05 * L;
+  B.wx += A.fkW(['head'])[0].x - B.fkW(['head'])[0].x;
+  for (const b of [A, B]) for (const k of ['L', 'R']) b.hang(k);
+  const back = (X, bone) => X.onTorso(bone, [0, 0, -X.back(bone) - 0.02 * L]);
+  const nk = B.fkW(['neck01'])[0];
+  A.reach('R', back(B, 'spine02'), V3(0, 1, 0.3), V3(1, 0, 0), V3(0, 0, 1));
+  A.reach('L', V3(nk.x, bedY + 0.1 * L, nk.z), V3(0, -1, 0.3), V3(0, 0, -1), V3(0, 1, 0));
+  B.reach('L', back(A, 'spine01'), V3(0, 1, -0.3), V3(1, 0, 0), V3(0, 0, -1));
+  B.reach('R', A.onTorso('spine03', [0, 0, A.front('spine03') + 0.02 * L]), V3(0, -1, -0.3), V3(-1, 0.2, 0), V3(0, 0, 1));
+  hands(A, ['L', 'R'], 0.5); hands(B, ['L', 'R'], 0.5);
+}
+
 function runPair(build, t, m, role) {
   const male = role === 'M', self = new Body(m.rig), other = new Body(scaledRig(m.rig, male ? PAIR_RATIO : 1 / PAIR_RATIO));
   other.dy = m.rig.ground - other.rig.ground;
@@ -2035,6 +2069,7 @@ export const CLIPS = [
   ...pairClips('cift_gelin', 'Gelin kucağı', 'yetiskin', 6, pairCarry, true),
   ...pairClips('cift_yatak_opusme', 'Yatak kenarında öpüşme', 'yetiskin', 6, pairBedKiss, true),
   ...pairClips('cift_iyigeceler', 'İyi geceler öpücüğü', 'yetiskin', 6, pairGoodnight, true),
+  ...pairClips('cift_uyuyan', 'Uyuyan çift', 'yetiskin', 6, pairSleep, true),
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
