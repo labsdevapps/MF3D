@@ -11,6 +11,11 @@ function armsDown(P, amt = 30) {
   for (const k of ['L', 'R']) P['upperarm01_' + k] = [0, 0, -S[k] * amt];
 }
 
+// Dinlenme duruşunda bacaklar yana açık (A-poz); ayaklar kalça genişliğine gelsin
+function legsIn(P, amt = 8) {
+  for (const k of ['L', 'R']) P['upperleg01_' + k] = [0, 0, -S[k] * amt];
+}
+
 const swing = (P, bone, fwdDeg) => { const q = P[bone] || (P[bone] = [0, 0, 0]); q[0] -= fwdDeg; };
 const bend = (P, bone, deg) => { const q = P[bone] || (P[bone] = [0, 0, 0]); q[0] += deg; };
 const add = (P, bone, x = 0, y = 0, z = 0) => { const q = P[bone] || (P[bone] = [0, 0, 0]); q[0] += x; q[1] += y; q[2] += z; };
@@ -18,12 +23,12 @@ const add = (P, bone, x = 0, y = 0, z = 0) => { const q = P[bone] || (P[bone] = 
 // ---- hareket tanımları ----
 function idle(t, m) {
   const P = {}, a = t * TAU, b = Math.sin(a);                 // 4 sn'lik nefes döngüsü
-  armsDown(P, 30);
+  armsDown(P, 30); legsIn(P, 8);
   add(P, 'spine03', 1.2 * b); add(P, 'spine02', 0.8 * b); add(P, 'neck01', -0.6 * b);
   for (const k of ['L', 'R']) {
     add(P, 'clavicle_' + k, 0, 0, -S[k] * 1.2 * b);
     swing(P, 'upperarm01_' + k, 1.5 * Math.sin(a + (k === 'L' ? 0.5 : 0.9)));
-    bend(P, 'lowerarm01_' + k, -8);                          // dirsek hafif kıvrık
+    bend(P, 'lowerarm01_' + k, 22); add(P, 'lowerarm01_' + k, 0, -S[k] * 20, -S[k] * 2);   // önkol gövde yanında rahat
   }
   add(P, 'head', 0, 3 * Math.sin(a * 0.5), 0);               // yavaşça etrafa bakınma
   add(P, 'spine05', 0, 0, 1.2 * Math.sin(a * 0.5));          // ağırlık kayması
@@ -32,7 +37,7 @@ function idle(t, m) {
 
 function gait(t, m, g) {
   const P = {}, a = t * TAU;
-  armsDown(P, g.armAdd);
+  armsDown(P, g.armAdd); legsIn(P, g.legIn);
   for (const k of ['L', 'R']) {
     const th = a + (k === 'L' ? 0 : Math.PI), s = g.thigh * Math.sin(th);
     swing(P, 'upperleg01_' + k, s);
@@ -41,7 +46,7 @@ function gait(t, m, g) {
     bend(P, 'foot_' + k, 0.8 * (s - kn));                          // ayak yere paralel kalsın
     swing(P, 'upperarm01_' + k, -g.arm * Math.sin(th));            // kol, karşı bacakla
     swing(P, 'lowerarm01_' + k, g.elbow + g.elbowV * (1 + Math.sin(th)) / 2);
-    add(P, 'lowerarm01_' + k, 0, 0, -S[k] * g.inward);                // önkol gövdeye doğru
+    add(P, 'lowerarm01_' + k, 0, S[k] * (g.roll || 0), -S[k] * g.inward);                // önkol gövdeye doğru
   }
   bend(P, 'spine04', g.lean); bend(P, 'spine02', g.lean * 0.5);   // öne eğim
   add(P, 'spine03', 0, g.twist * Math.sin(a), 0); add(P, 'spine01', 0, g.twist * Math.sin(a), 0);
@@ -49,9 +54,9 @@ function gait(t, m, g) {
   add(P, 'head', 0, -g.twist * 0.8 * Math.sin(a), 0);
   return { P, y: g.bob * m.legLen * Math.cos(2 * a), x: g.swayX * m.legLen * Math.sin(a) };
 }
-const walk = (t, m) => gait(t, m, { armAdd: 28, thigh: 28, knee0: 5, knee: 42, arm: 20, elbow: 12, elbowV: 8, inward: 12,
+const walk = (t, m) => gait(t, m, { armAdd: 28, thigh: 28, knee0: 5, knee: 42, arm: 20, elbow: -22, elbowV: 22, inward: 8, roll: -20, legIn: 9,
   lean: 3, twist: 6, sway: 2, bob: -0.02, swayX: 0.012 });
-const run = (t, m) => gait(t, m, { armAdd: 40, thigh: 48, knee0: 12, knee: 85, arm: 38, elbow: 70, elbowV: 15, inward: 62,
+const run = (t, m) => gait(t, m, { armAdd: 42, thigh: 48, knee0: 12, knee: 85, arm: 38, elbow: 50, elbowV: 10, inward: 22, roll: -40, legIn: 10,
   lean: 11, twist: 10, sway: 1.5, bob: -0.04, swayX: 0.006 });
 
 // zıplama: çömel -> havalan -> in -> çömel (1.2 sn)
@@ -61,7 +66,7 @@ function jump(t, m) {
   const sq = Math.max(bump(u, 0.2, 0.18), bump(u, 0.82, 0.14));
   const air = u > 0.38 && u < 0.68 ? Math.sin(Math.PI * (u - 0.38) / 0.30) : 0;
   const th = 55 * sq + 22 * air, kn = 100 * sq + 45 * air;
-  armsDown(P, 30 + 40 * air);
+  armsDown(P, 30 + 40 * air); legsIn(P, 8);
   for (const k of ['L', 'R']) {
     swing(P, 'upperleg01_' + k, th); bend(P, 'lowerleg01_' + k, kn);
     bend(P, 'foot_' + k, 0.8 * (th - kn) + 25 * air);
