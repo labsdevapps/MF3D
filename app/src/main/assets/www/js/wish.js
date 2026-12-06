@@ -21,7 +21,7 @@ const COLORS = { siyah: 'black', kara: 'black', beyaz: 'white', ak: 'white', gri
   kahve: 'brown', kahverengi: 'brown', kumral: 'brown', kestane: 'brown', ela: 'hazel', kehribar: 'amber', turuncu: 'orange', mor: 'purple', bal: 'amber' };
 const EYEMAP = { blue: 'blue', navy: 'blue', green: 'green', brown: 'brown', hazel: 'hazel', gray: 'gray', black: 'black', amber: 'amber' };
 const HAIRMAP = { black: 'black', brown: 'brown', red: 'red', yellow: 'blond', white: 'gray', gray: 'gray' };
-const CLOTHMAP = { black: 'black', gray: 'gray', white: 'original', red: 'red', pink: 'pink', blue: 'blue', navy: 'blue', green: 'green', yellow: 'yellow', orange: 'yellow', brown: 'brown', purple: 'pink' };
+const CLOTHMAP = { black: 'black', gray: 'gray', white: 'white', red: 'red', pink: 'pink', blue: 'blue', navy: 'blue', green: 'green', yellow: 'yellow', orange: 'yellow', brown: 'brown', purple: 'pink' };
 const SLOT = { eye: 'eye', hair: 'hair_color', brow: 'brow_color', suit: 'suit_color', shoes: 'shoes_color', hat: 'hat_color' };
 
 // yüz özellikleri: n = isim kökleri, pos/neg = sıfatlar (kısa kökler tam eşleşir)
@@ -283,7 +283,13 @@ export function applyWish(o, ov, data) {
   };
   if (pref && pref.suit) {
     const RE = { elegant: /elegant/, casual: /casual|t-shirt/, work: /work/, sport: /sport/, dress: /dress|flapper/, kimono: /kimono/, tunic: /tunic/ };
-    for (const k of [pref.suit, 'elegant', 'casual']) { const n = pickBy('suit', RE[k]); if (n) { o.suit = n; break; } }
+    const FB = { sport: ['casual'], work: ['casual'], dress: ['elegant', 'casual'], kimono: ['elegant', 'casual'], tunic: ['casual', 'elegant'] };
+    const NM = { sport: 'spor kıyafet', work: 'iş kıyafeti', dress: 'elbise', kimono: 'kimono', tunic: 'tunik', elegant: 'şık takım', casual: 'günlük takım' };
+    const order = [pref.suit].concat(FB[pref.suit] || [], ['elegant', 'casual']);
+    for (let i = 0; i < order.length; i++) {
+      const n = pickBy('suit', RE[order[i]]);
+      if (n) { o.suit = n; if (i > 0) ov.missing = (ov.missing || []).concat(NM[pref.suit]); break; }
+    }
   }
   if (pref && pref.hat) { const n = pickBy('hat'); if (n) o.hat = n; else ov.missing = (ov.missing || []).concat('şapka'); }
   if (hairStyle) {

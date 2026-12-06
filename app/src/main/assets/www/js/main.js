@@ -153,7 +153,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     $('#hatSel').onchange = e => view.setCloth('hat', e.target.value || null);
     $('#pantsSel').onchange = e => { view.setCloth('pants', e.target.value || null); if (e.target.value) { $('#suitSel').value = ''; view.setCloth('suit', null); } };
     // giysi rengi: orijinal + hazir renkler (secili giysiye uygulanir, giysi degisince renk korunur)
-    const CLOTH_COLORS = [['Orijinal', ''], ['Siyah', '#2a2a2e'], ['Gri', '#8d8f94'], ['Kırmızı', '#c0392b'], ['Pembe', '#d96fa0'], ['Mavi', '#2f6fb5'], ['Yeşil', '#3f8f4f'], ['Sarı', '#e0b830'], ['Kahve', '#7a5230']];
+    const CLOTH_COLORS = [['Orijinal', ''], ['Siyah', '#2a2a2e'], ['Gri', '#8d8f94'], ['Beyaz', '#f2f2f2'], ['Kırmızı', '#c0392b'], ['Pembe', '#d96fa0'], ['Mavi', '#2f6fb5'], ['Yeşil', '#3f8f4f'], ['Sarı', '#e0b830'], ['Kahve', '#7a5230']];
     for (const [kind, rowId] of [['suit', 'suitRow'], ['shoes', 'shoeRow'], ['hat', 'hatRow'], ['pants', 'pantsRow']]) {
       for (const [name, hex] of CLOTH_COLORS) {
         const b = document.createElement('button'); b.dataset.k = hex; b.title = name; b.setAttribute('aria-label', name);
@@ -184,7 +184,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
         box.append(row);
       }
     }
-    const toast = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => e.hidden = true, 3500); };
+    const toast = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => e.hidden = true, Math.max(3500, t.length * 70)); };
     $('#export').onclick = async () => {
       const btn = $('#export'); btn.disabled = true;
       try {
@@ -199,7 +199,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     // ---- Yazıyla karakter: hazır metin -> Claude/ChatGPT/Gemini -> JSON cevap -> uygulama ----
     const HAIR_C = { black: '#1c1613', darkbrown: '#3b2a20', brown: '#6a4630', red: '#8a3f1f', blond: '#c9a35a', gray: '#9a9893' };
     const BROW_C = { black: '#1c1613', darkbrown: '#3b2a20', brown: '#5a3d2b', blond: '#b08a4a', gray: '#8a8782' };
-    const CLOTH_C = { original: '', black: '#2a2a2e', gray: '#8d8f94', red: '#c0392b', pink: '#d96fa0', blue: '#2f6fb5', green: '#3f8f4f', yellow: '#e0b830', brown: '#7a5230' };
+    const CLOTH_C = { original: '', white: '#f2f2f2', black: '#2a2a2e', gray: '#8d8f94', red: '#c0392b', pink: '#d96fa0', blue: '#2f6fb5', green: '#3f8f4f', yellow: '#e0b830', brown: '#7a5230' };
     const GENDER_TR = { male: 'erkek', female: 'kadın', unisex: 'herkes' };
     const clothList = kind => data.clothes.variants.filter(v => v.kind === kind).map(v => v.name + ' (' + (GENDER_TR[v.gender] || v.gender) + ': ' + (CLOTH_NAMES[v.name] || v.name) + ')').join(', ');
     // 18 yas alti karakterlere uygunsuz giysi engeli
@@ -216,7 +216,7 @@ function minorSafe(o) {
       o[kind] = alt ? alt.name : 'none';
     }
   }
-  if (!fem && o.hair && /long/i.test(o.hair) && !o.hairLocked) o.hair = 'short01';
+  if (!fem && o.hair && /long|bob|braid|ponytail/i.test(o.hair) && !o.hairLocked) o.hair = 'short01';
   // Iskelet eslesmesi dusuk kiyafetler gecici olarak devre disi (kopuk/delik gorunumu)
   const BAD_CLOTH = ['toigo_fisherman_sweater', 'skalldyrssuppe_tube_top_funky_colors', 'cortu_cargo_pants', 'cortu_jeans_shorts', 'toigo_wool_pants', 'toigo_bodice-style_top'];
   for (const kind of ['suit', 'shoes', 'hat', 'pants']) {

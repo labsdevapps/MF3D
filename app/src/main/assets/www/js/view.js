@@ -364,7 +364,8 @@ export class View {
       const e = base + i, r0 = (s.vOff + i) * 3, q0 = (s.vOff + i) * 4;
       for (let q = 0; q < 4; q++) { si[e * 4 + q] = CL.skidx[q0 + q]; sw[e * 4 + q] = CL.skwt[q0 + q] / 255; }
       const tn = this.clothTint && this.clothTint[kind];
-      for (let c = 0; c < 3; c++) C[e * 3 + c] = lin(CL.cols[r0 + c]) * (tn ? (c === 0 ? tn.r : c === 1 ? tn.g : tn.b) : 1);
+      const L0 = tn ? 0.2126 * lin(CL.cols[r0]) + 0.7152 * lin(CL.cols[r0 + 1]) + 0.0722 * lin(CL.cols[r0 + 2]) : 0, lift = Math.min(1.5, 0.5 + 1.3 * Math.sqrt(L0));
+      for (let c = 0; c < 3; c++) C[e * 3 + c] = tn ? (c === 0 ? tn.r : c === 1 ? tn.g : tn.b) * lift : lin(CL.cols[r0 + c]);
     }
   }
   // Şapka saçın üstünde durur: saç şapkayı delerse şapka merkezden dışarı doğru gerektiği kadar itilir (saç yoksa itilmez)
