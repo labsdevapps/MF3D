@@ -1,0 +1,48 @@
+diff --git a/app/src/main/assets/www/js/anim.js b/app/src/main/assets/www/js/anim.js
+index 7963ded..e59fa25 100644
+--- a/app/src/main/assets/www/js/anim.js
++++ b/app/src/main/assets/www/js/anim.js
+@@ -808,7 +808,9 @@ const mix = (a, b, w) => a + (b - a) * w;
+ const torso = (P, ln, yw, rl = 0) => { for (const [n, w] of SPINE_W) { bend(P, n, ln * w); add(P, n, 0, yw * w, rl * w); } };
+ // kök dönüşü (theta: X ekseni, derece) altında vücudu zemine oturtur: bacak/gövde/baş noktalarının en alçağı zemine değer
+ const GROUND_PTS = ['foot_L', 'foot_R', 'lowerleg01_L', 'lowerleg01_R', 'upperleg01_L', 'upperleg01_R', 'spine01', 'spine03', 'spine05', 'neck01', 'head'];
+-function groundY(P, theta, rig) {
++let ALL_BONES = null;
++function groundY(P, theta, rig, limbs = false) {
++  if (!ALL_BONES || ALL_BONES.length !== rig.bones.length) ALL_BONES = rig.bones.map(b => b.name);
+   const H = rig.head, rp = rig.rootPos, th = theta * D, c = Math.cos(th), sn = Math.sin(th);
+   const pts = fk(rig, P, GROUND_PTS);
+   let lo = Infinity;
+@@ -816,7 +818,13 @@ function groundY(P, theta, rig) {
+   let mz = Infinity;
+   for (const n of GROUND_PTS) mz = Math.min(mz, H[n].z - rp.z);
+   const c0 = Math.min(H['foot_L'].y, H['foot_R'].y) - rig.ground, c90 = mz - (rig.minZ - rp.z);
+-  return rig.ground - rp.y - (lo - (c0 * c * c + c90 * sn * sn));
++  let y = rig.ground - rp.y - (lo - (c0 * c * c + c90 * sn * sn));
++  // limbs=true: eller, parmaklar, ayak parmakları ve diğer tüm kemikler de zeminin altına inmesin (yere yatış pozlarında parmaklar giriyordu)
++  if (!limbs) return y;
++  const all = fk(rig, P, ALL_BONES);
++  let lo2 = Infinity;
++  for (const p of all) lo2 = Math.min(lo2, (p.y - rp.y) * c - (p.z - rp.z) * sn);
++  return Math.max(y, rig.ground - rp.y - (lo2 - 0.01));
+ }
+ // yumruk/el pozu: yön vektörleri dünya eksenlerinde (sx: sol +1, sağ -1)
+ const GUARD = sx => ({ U: V3(sx * 0.2, -0.75, 0.45), F: V3(-sx * 0.35, 0.9, 0.4), H: V3(-sx * 0.15, 0.6, 0.8), N: V3(-sx, 0.2, 0.1) });
+@@ -914,7 +922,7 @@ function fall(t, m) {
+     armChain(P, k, rig, U, F, qA);
+     grip(P, k, rig, cl01(0.8 * (1 - w1 + w5)));
+   }
+-  return { P, y: groundY(P, th, rig), z: -0.30 * m.legLen * wF * (1 - wT), rootRot: [th, 0, 0] };
++  return { P, y: groundY(P, th, rig, true), z: -0.30 * m.legLen * wF * (1 - wT), rootRot: [th, 0, 0] };
+ }
+ 
+ // silah tutma / nişan alma (4 sn): iki el kenetli (hayali tabanca), önce göğüs hizasında hazır, kollar öne gerilip göz hizasına çıkar,
+@@ -1064,7 +1072,7 @@ function faint(t, m) {
+     for (const [w, tu, tf] of st) { U.lerp(tu, w); F.lerp(tf, w); }
+     armChain(P, k, rig, U, F, qA);
+   }
+-  return { P, y: groundY(P, th, rig), z: -0.20 * m.legLen * wF * (1 - wT), rootRot: [th, 0, 0] };
++  return { P, y: groundY(P, th, rig, true), z: -0.20 * m.legLen * wF * (1 - wT), rootRot: [th, 0, 0] };
+ }
+ 
+ // ---- Kategori 9: günlük ve sosyal etkileşim ----
