@@ -203,7 +203,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || {}).name || 'none';
     const buildPrompt = wish => {
       const faceEx = {}; for (const [k] of FACE) faceEx[k] = 0;
-      const example = { age: 35, gender: 100, weight: 50, muscle: 50, height: 100, race: 'eu', body: 'standard', eye: 'brown', hair: 'short02', hair_color: 'darkbrown', brow_color: 'darkbrown', face: faceEx, suit: firstCloth('suit'), suit_color: 'original', shoes: firstCloth('shoes'), shoes_color: 'black', hat: 'none', hat_color: 'original', pants: 'none', pants_color: 'original', not: '' };
+      const example = { age: 35, gender: 100, weight: 50, muscle: 50, height: 100, race: 'eu', body: 'standard', eye: 'brown', hair: 'short02', hair_color: 'darkbrown', brow_color: 'darkbrown', face: faceEx, suit: firstCloth('suit'), suit_color: 'original', shoes: firstCloth('shoes'), shoes_color: 'black', hat: 'none', hat_color: 'original', pants: firstCloth('pants'), pants_color: 'original', not: '' };
       return [
         'Sen bir 3B insan karakter uygulaması için ayar üreten bir asistansın. Aşağıdaki kurallara ve alan listesine göre, mesajın EN ALTINDAKİ isteğe uygun karakter ayarlarını hazırla.',
         '',
@@ -230,7 +230,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
         'suit: none veya ' + clothList('suit'),
         'shoes: none veya ' + clothList('shoes'),
         'hat: none veya ' + clothList('hat'),
-        'pants: none veya ' + clothList('pants') + ' (alt giysi; belirtilmediyse none)',
+        'pants: ' + clothList('pants') + ' (alt giysi; ZORUNLU, none yazma)',
         '(Erkek karakter için yalnızca erkek ve herkes giysilerini, kadın karakter için yalnızca kadın ve herkes giysilerini seç. Kıyafet belirtilmediyse suit için sade bir günlük takım, shoes için uygun bir ayakkabı seç, hat için none yaz.)',
         'suit_color, shoes_color, hat_color, pants_color: original, black, gray, red, pink, blue, green, yellow, brown',
         'not: kısa Türkçe not (yoksa boş metin)',
@@ -393,6 +393,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
           hair_color: hairColor, brow_color: hairColor === 'red' ? 'brown' : hairColor,
           face, suit: clothing('suit'), suit_color: randomColor(['black', 'gray', 'red', 'pink', 'blue', 'green', 'brown']),
           shoes: clothing('shoes'), shoes_color: randomColor(['black', 'gray', 'brown']),
+          pants: (clothing('pants') !== 'none' ? clothing('pants') : firstCloth('pants')), pants_color: randomColor(['black', 'gray', 'blue', 'brown', 'green']),
           hat, hat_color: randomColor(['black', 'gray', 'red', 'blue', 'brown'])
         };
         await applyChar(o, { silent: true });
