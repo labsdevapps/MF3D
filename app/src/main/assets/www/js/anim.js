@@ -740,6 +740,35 @@ function horon(t, m) {
   return { P, y: -Math.min(...dr) - 0.012 * m.legLen * dipv, x: 0.008 * m.legLen * Math.sin(a * 2) };
 }
 
+// şevko halayı (2,4 sn, 4 sayılık adım, 8 vuruş): sağa yan adım - kapama - yan adım - öne vuruş, sonra aynası sola;
+// eller aşağıda tutuşta içe-dışa sallanır, omuzlar titrer, dizler her vuruşta yaylanır
+function sevko(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, b = u * 8, dr = [];
+  const j = Math.floor(b) % 4, fr = b - Math.floor(b), grp = Math.floor(b / 4) % 2;
+  const lead = grp === 0 ? 'R' : 'L';
+  const lift = Math.sin(Math.PI * Math.min(1, fr / 0.7)), bounce = 0.5 + 0.5 * Math.cos(TAU * (b - 0.6));
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) {
+    const isLead = k === lead;
+    let f = 0, kn = 20 + 6 * bounce, ab = 0;
+    if (isLead && (j === 0 || j === 2)) { f = 6 * lift; kn = 20 + 30 * lift; ab = 14 * lift; }
+    else if (!isLead && j === 1) { f = 10 * lift; kn = 20 + 34 * lift; ab = -8 * lift; }
+    else if (!isLead && j === 3) { f = 30 * lift; kn = 14 + 14 * lift; }
+    dr.push(dleg(P, k, f, kn, m, ab));
+  }
+  const qL = lean(P, 5 + 2 * bounce);
+  bend(P, 'neck01', -3);
+  add(P, 'spine03', 0, 5 * Math.sin(a * 8), 0);
+  add(P, 'head', 1.5 * Math.sin(a * 10), 0, 0);
+  const sw = Math.sin(a * 4);
+  for (const k of ['L', 'R']) {
+    const sx = S[k];
+    add(P, 'clavicle_' + k, 0, 0, S[k] * 4 * Math.sin(a * 10 + (k === 'L' ? 0 : 1)));
+    armChain(P, k, rig, V3(sx * 0.6, -0.8, 0.1 + 0.25 * sw), V3(sx * 0.6, -0.5, 0.5 + 0.35 * sw), qL);
+  }
+  return { P, y: -Math.min(...dr) - 0.012 * m.legLen * bounce, x: -0.12 * m.legLen * Math.sin(Math.PI * b / 8) };
+}
+
 export const CATEGORIES = [
   { id: 'temel', name: '1. Temel hareketler' },
   { id: 'durus', name: '2. Duruşlar' },
@@ -781,6 +810,7 @@ export const CLIPS = [
   { id: 'charleston', name: 'Çarliston', cat: 'dans', dur: 1.2, fn: charleston },
   { id: 'halay', name: 'Halay (Delilo)', cat: 'dans', dur: 3.2, fn: halay },
   { id: 'horon', name: 'Horon', cat: 'dans', dur: 1.6, fn: horon },
+  { id: 'sevko', name: 'Şevko halayı', cat: 'dans', dur: 2.4, fn: sevko },
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
