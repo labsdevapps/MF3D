@@ -40,5 +40,9 @@ export class Rig {
     this.thigh = H['upperleg01_L'].distanceTo(H['lowerleg01_L']);
     this.rootPos = this.root.position.clone();
     this.ground = Math.min(...Array.from({ length: tp.length / 3 }, (_, i) => tp[i * 3 + 1]));
+    // en arka nokta (-Z): sırt üstü yatış için zemine oturtma referansı
+    let mz = Infinity;
+    for (let i = 0; i < tp.length; i += 3) if (tp[i + 2] < mz) mz = tp[i + 2];
+    this.minZ = mz;
   }
 }
