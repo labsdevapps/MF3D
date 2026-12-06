@@ -132,7 +132,7 @@ export class View {
   }
   // Hareketler: seçili hareketi mevcut vücuda göre yeniden kurar (şekil değişince çağrılır)
   rebuild() {
-    this.rig.bones.forEach(b => b.quaternion.identity());
+    this.rig.reset();
     if (this.mixer) { this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.mesh); this.mixer = null; }
     if (!this.cur) return;
     this.mixer = new THREE.AnimationMixer(this.mesh);

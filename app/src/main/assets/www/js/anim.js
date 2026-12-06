@@ -282,9 +282,9 @@ function point(t, m) {
 }
 
 // iki kemikli ters kinematik: sağ kol, verilen dünya hedefine (el) ulaşır; dirsek bukleme yönüne bakar
-function reachDirs(rig, k, target, bendDir) {
-  const S0 = rig.head['upperarm01_' + k], E0 = rig.head['lowerarm01_' + k], W0 = rig.head['wrist_' + k];
-  const uL = S0.distanceTo(E0), fL = E0.distanceTo(W0);
+function reachDirs(rig, k, target, bendDir, S0o) {
+  const S0r = rig.head['upperarm01_' + k], S0 = S0o || S0r, E0 = rig.head['lowerarm01_' + k], W0 = rig.head['wrist_' + k];
+  const uL = S0r.distanceTo(E0), fL = E0.distanceTo(W0);
   const d = target.clone().sub(S0), dist = Math.min(d.length(), (uL + fL) * 0.999);
   const dn = d.clone().normalize();
   const x = (uL * uL - fL * fL + dist * dist) / (2 * dist), h = Math.sqrt(Math.max(0, uL * uL - x * x));
@@ -452,6 +452,135 @@ function think(t, m) {
   return { P, y: -0.002 * m.legLen * b };
 }
 
+// ---- Kategori 5 (devam): yüz ifadeleri ----
+// Yüz kemikleri dönmez, KONUM kaydırılır: P['kemik@'] = [dx, dy, dz] (baş ölçüsü us ile çarpılır).
+const posAdd = (P, bone, x, y, z) => { const q = P[bone + '@'] || (P[bone + '@'] = [0, 0, 0]); q[0] += x; q[1] += y; q[2] += z; };
+// jaw: çene açıklığı (derece); smile: +1 gülümseme / -1 somurtma; brow: +1 kaş ve üst göz kapağı yukarı (şaşkın göz) / -1 aşağı; lid: 0..1 göz kapanır
+function face(P, rig, o) {
+  const us = rig.head['head'].distanceTo(rig.head['eye_R']) / 1.16;
+  const { jaw = 0, smile = 0, brow = 0, lid = 0 } = o;
+  add(P, 'jaw', jaw);
+  for (const k of ['L', 'R']) {
+    const sx = S[k];
+    for (const b of ['oris03', 'oris07', 'levator05', 'risorius03'])
+      posAdd(P, b + '_' + k, sx * (smile >= 0 ? 0.10 : 0.03) * us * smile, (smile >= 0 ? 0.14 : 0.23) * us * smile, 0);
+    posAdd(P, 'oculi01_' + k, 0, 0.3 * us * (brow - lid), 0);
+  }
+}
+// göz kırpma: döngüde n kez, yarım genişlik h
+const blink = (u, n, h = 0.025) => { let b = 0; for (let i = 0; i < n; i++) b = Math.max(b, bump(u, (i + 0.5) / n, h)); return b; };
+// verilen poz P uygulanınca kemiklerin dünya konumları (kafa/omuz eğilince yüz ve omuz nereye gider)
+function fk(rig, P, names) {
+  const saved = rig.bones.map(b => b.quaternion.clone());
+  for (const [n, e] of Object.entries(P)) {
+    const b = rig.byName[n];
+    if (b && !n.includes('@')) b.quaternion.setFromEuler(new THREE.Euler(e[0] * D, e[1] * D, e[2] * D, 'XYZ'));
+  }
+  rig.root.updateMatrixWorld(true);
+  const out = names.map(n => rig.byName[n].getWorldPosition(new THREE.Vector3()));
+  rig.bones.forEach((b, i) => b.quaternion.copy(saved[i]));
+  rig.root.updateMatrixWorld(true);
+  return out;
+}
+const handN = (k, v) => k === 'L' ? v.clone().negate() : v;   // sol elin avuç normali sağın aynası: ters verilir
+
+// konuşma (4 sn): 3 cümle; her cümlede çene hecelerle açılıp kapanır, baş vurgu yapar, sağ el anlatır
+function talk(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, sx = S.R;
+  const env = Math.min(1, Math.max(0, Math.sin(a * 3) * 2));
+  const syl = Math.pow(Math.abs(Math.sin(a * 18)), 0.8);
+  legsIn(P, 8);
+  face(P, rig, { jaw: env * (2 + 10 * syl), smile: 0.15, brow: 0.5 * env * Math.max(0, Math.sin(a * 9)), lid: blink(u, 2) });
+  add(P, 'head', 2 * env * syl, 4 * Math.sin(a), 2 * Math.sin(a * 2));
+  add(P, 'spine03', 1.0 * Math.sin(a));
+  armChain(P, 'L', rig, V3(0.15, -1, 0.05), V3(0.1, -1, 0.1), IDQ);
+  const [S0] = fk(rig, P, ['upperarm01_R']), Lh = armLen(rig, 'R');
+  const g = env;
+  const restT = S0.clone().add(V3(sx * 0.10 * Lh, -0.98 * Lh, 0.10 * Lh));
+  const gestT = S0.clone().add(V3(-sx * 0.15 * Lh, -0.45 * Lh + 0.06 * Lh * Math.sin(a * 9), 0.70 * Lh + 0.05 * Lh * Math.sin(a * 6)));
+  const { dirU, dirF } = reachDirs(rig, 'R', restT.lerp(gestT, g), V3(sx * 0.4, -1, 0), S0);
+  armHand(P, 'R', rig, dirU, dirF, V3(-sx * 0.2, -1, 0.1).lerp(V3(0, 0.2, 1), g), V3(-sx, 0, 0).lerp(V3(0, 1, 0.2), g), IDQ, 'finger3-3');   // avuç yukarı, açık el
+  return { P, y: -0.002 * m.legLen * Math.sin(a) };
+}
+
+// gülme (1,6 sn): baş geride, ağız açık, gözler kısık, omuzlar sarsılır, sol el karına
+function laugh(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, sh = Math.sin(a * 5);
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) legPose(P, k, 8, -6);
+  face(P, rig, { jaw: 12 + 8 * (0.5 + 0.5 * sh), smile: 1, brow: 0.1, lid: 0.45 });
+  const qR = lean(P, -10);
+  bend(P, 'neck01', -14); bend(P, 'head', -6);
+  add(P, 'spine03', 2.5 * sh); add(P, 'spine02', 1.5 * sh);
+  for (const k of ['L', 'R']) add(P, 'clavicle_' + k, 0, 0, -S[k] * 3 * sh);
+  armChain(P, 'R', rig, V3(-0.15, -1, 0.05 + 0.05 * sh), V3(-0.1, -1, 0.1), qR);
+  const [S0] = fk(rig, P, ['upperarm01_L']), Lh = armLen(rig, 'L');
+  const { dirU, dirF } = reachDirs(rig, 'L', S0.clone().add(V3(-0.30 * Lh, -0.62 * Lh, 0.45 * Lh)), V3(0.4, -1, -0.1), S0);
+  armHand(P, 'L', rig, dirU, dirF, V3(-0.8, -0.3, 0.5), handN('L', V3(0, 0.3, -1)), qR);   // sol el karnın üstünde, avuç gövdeye
+  return { P, y: -hipDrop(8, -6, m) + 0.006 * m.legLen * sh };
+}
+
+// ağlama (3,2 sn): baş eğik, gözler kapalı, ağız köşeleri aşağıda, omuzlar hıçkırıkla sarsılır, sağ el gözü siler
+function cry(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, sob = Math.sin(a * 4), sp = Math.max(0, sob);
+  legsIn(P, 8);
+  face(P, rig, { jaw: 5 + 4 * sp, smile: -1, brow: 0, lid: 0.85 });
+  const qR = lean(P, 14 + 4 * sp);
+  bend(P, 'neck01', 18 + 4 * sob); bend(P, 'head', 8);
+  for (const k of ['L', 'R']) add(P, 'clavicle_' + k, 0, 0, S[k] * 3 * sp);
+  armChain(P, 'L', rig, V3(0.1, -1, 0.15), V3(0.05, -0.9, 0.4), qR);
+  const sx = S.R, [S0, eye] = fk(rig, P, ['upperarm01_R', 'eye_R']);
+  const us = rig.head['head'].distanceTo(rig.head['eye_R']) / 1.16;
+  const dirH = V3(-sx * 0.2, 1, 0.1).normalize();
+  const hl = 0.75 * rig.head['wrist_R'].distanceTo(rig.head['finger3-3_R']);
+  const tip = eye.clone().add(V3(-sx * 0.05 * us + 0.15 * us * Math.sin(a * 2), 0.05 * us, 0.55 * us));   // el yüzün önünde, hafifçe silme
+  const { dirU, dirF } = reachDirs(rig, 'R', tip.sub(dirH.clone().multiplyScalar(hl)), V3(sx * 0.6, -1, -0.1), S0);
+  armHand(P, 'R', rig, dirU, dirF, dirH, V3(0, 0, -1), qR, 'finger3-3');   // avuç yüze bakar
+  for (const f of [2, 3, 4, 5]) curl(P, 'R', rig, f, [30, 35, 25]);
+  return { P, y: -0.006 * m.legLen * sp };
+}
+
+// şaşırma (2,4 sn): ani geri çekilme, ağız ve gözler açık, sağ el ağza, sol kol yana kalkar
+function surprise(t, m) {
+  const P = {}, u = t % 1, rig = m.rig;
+  const s = ease01(u / 0.12) - ease01((u - 0.75) / 0.25), hw = ease01((u - 0.1) / 0.2) - ease01((u - 0.75) / 0.25);
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) legPose(P, k, 8 * s, -6 * s);
+  face(P, rig, { jaw: 22 * s, brow: s });
+  const qR = lean(P, -10 * s);
+  bend(P, 'neck01', -4 * s);
+  armChain(P, 'L', rig, V3(0.15 + 0.35 * s, -1 + 0.6 * s, 0.05 + 0.15 * s), V3(0.1 + 0.3 * s, -1 + 0.8 * s, 0.1 + 0.5 * s), qR);
+  const sx = S.R, [S0, mouth] = fk(rig, P, ['upperarm01_R', 'oris05']), Lh = armLen(rig, 'R');
+  const us = rig.head['head'].distanceTo(rig.head['eye_R']) / 1.16;
+  const dirH = V3(-sx * 0.6, 0.8, 0).normalize();
+  const hl = 0.75 * rig.head['wrist_R'].distanceTo(rig.head['finger3-3_R']);
+  const wr = mouth.clone().add(V3(-sx * 0.05 * us, 0.12 * us, 0.5 * us)).sub(dirH.clone().multiplyScalar(hl));
+  const restT = S0.clone().add(V3(sx * 0.10 * Lh, -0.98 * Lh, 0.10 * Lh));
+  const { dirU, dirF } = reachDirs(rig, 'R', restT.lerp(wr, hw), V3(sx * 0.6, -1, -0.1), S0);
+  armHand(P, 'R', rig, dirU, dirF, V3(-sx * 0.2, -1, 0.1).lerp(dirH, hw), V3(-sx, 0, 0).lerp(V3(0, 0, -1), hw), qR, 'finger3-3');
+  return { P, y: -hipDrop(8 * s, -6 * s, m) };
+}
+
+// korkma (3 sn): diz bükük, gövde büzülür, iki el yüz önünde savunma, tüm vücut titrer
+function fear(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, tr = Math.sin(a * 18);
+  const s = ease01(u / 0.25) - ease01((u - 0.85) / 0.15);
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) legPose(P, k, 28 * s, -18 * s);
+  face(P, rig, { jaw: s * (8 + 3 * tr), smile: -0.25 * s, brow: s });
+  const qR = lean(P, 8 * s + 1.2 * s * tr);
+  bend(P, 'neck01', -12 * s);
+  add(P, 'spine03', 1.2 * s * tr);
+  for (const k of ['L', 'R']) {
+    const sx = S[k], Lh = armLen(rig, k), [S0] = fk(rig, P, ['upperarm01_' + k]);
+    const restT = S0.clone().add(V3(sx * 0.10 * Lh, -0.98 * Lh, 0.10 * Lh));
+    const upT = S0.clone().add(V3(-sx * 0.25 * Lh, 0.15 * Lh + 0.02 * Lh * tr, 0.55 * Lh));
+    const { dirU, dirF } = reachDirs(rig, k, restT.lerp(upT, s), V3(sx * 0.5, -1, -0.1), S0);
+    armHand(P, k, rig, dirU, dirF, V3(-sx * 0.2, -1, 0.1).lerp(V3(-sx * 0.3, 1, 0.2), s), handN(k, V3(-sx, 0, 0).lerp(V3(0, 0, 1), s)), qR, 'finger3-3');   // avuçlar dışa
+  }
+  return { P, y: -hipDrop(28 * s, -18 * s, m) };
+}
+
 export const CATEGORIES = [
   { id: 'temel', name: '1. Temel hareketler' },
   { id: 'durus', name: '2. Duruşlar' },
@@ -480,6 +609,11 @@ export const CLIPS = [
   { id: 'sevinc', name: 'Sevinç', cat: 'ifade', dur: 1.2, fn: joy },
   { id: 'uzuntu', name: 'Üzüntü', cat: 'ifade', dur: 4, fn: sad },
   { id: 'dusunme', name: 'Düşünme', cat: 'ifade', dur: 4, fn: think },
+  { id: 'konusma', name: 'Konuşma', cat: 'ifade', dur: 4, fn: talk },
+  { id: 'gulme', name: 'Gülme', cat: 'ifade', dur: 1.6, fn: laugh },
+  { id: 'agla', name: 'Ağlama', cat: 'ifade', dur: 3.2, fn: cry },
+  { id: 'sasirma', name: 'Şaşırma', cat: 'ifade', dur: 2.4, fn: surprise },
+  { id: 'korkma', name: 'Korkma', cat: 'ifade', dur: 3, fn: fear },
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
@@ -487,12 +621,21 @@ const E = new THREE.Euler(), Q = new THREE.Quaternion();
 export function buildClip(def, rig) {
   const N = 30, times = [], rot = {}, pos = [], rr = [];
   const m = { legLen: rig.legLen, thigh: rig.thigh, rig };
+  const posT = {};
+  const restPos = n => { const i = rig.bones.indexOf(rig.byName[n]), d = rig.defs[i], h = rig.head[n].clone(); return d.parent >= 0 ? h.sub(rig.head[rig.bones[d.parent].name]) : h; };
   for (let i = 0; i <= N; i++) {
     const t = i / N, { P, y, x, rootRot } = def.fn(t % 1, m);
     if (rootRot) { E.set(rootRot[0] * D, rootRot[1] * D, rootRot[2] * D, 'XYZ'); Q.setFromEuler(E); rr.push(Q.x, Q.y, Q.z, Q.w); }
     times.push(t * def.dur);
     pos.push(rig.rootPos.x + (x || 0), rig.rootPos.y + (y || 0), rig.rootPos.z);
     for (const name of Object.keys(P)) {
+      if (name.endsWith('@')) {                          // yüz kemiği konum kayması
+        const bn = name.slice(0, -1);
+        if (!rig.byName[bn]) continue;
+        const r = restPos(bn), [dx, dy, dz] = P[name];
+        (posT[bn] || (posT[bn] = [])).push(r.x + dx, r.y + dy, r.z + dz);
+        continue;
+      }
       if (!rig.byName[name]) continue;
       const [rx, ry, rz] = P[name];
       E.set(rx * D, ry * D, rz * D, 'XYZ'); Q.setFromEuler(E);
@@ -504,6 +647,10 @@ export function buildClip(def, rig) {
   for (const [n, v] of Object.entries(rot)) {
     if (v.length !== (N + 1) * 4) continue;              // her karede olmayan kemiği atla
     tracks.push(new THREE.QuaternionKeyframeTrack(n + '.quaternion', times, v));
+  }
+  for (const [n, v] of Object.entries(posT)) {
+    if (v.length !== (N + 1) * 3) continue;
+    tracks.push(new THREE.VectorKeyframeTrack(n + '.position', times, v));
   }
   const clip = new THREE.AnimationClip(def.id, def.dur, tracks);
   return clip;

@@ -18,6 +18,14 @@ export class Rig {
     this.skeleton = new THREE.Skeleton(this.bones);
     this.head = {};              // kemik adı -> dinlenme konumu (dünya, mesh koordinatı)
   }
+  // tüm kemikleri dinlenme dönüşüne ve konumuna döndürür (hareket değişince)
+  reset() {
+    this.defs.forEach((d, i) => {
+      const b = this.bones[i], h = this.head[b.name];
+      b.quaternion.identity();
+      if (d.parent >= 0) b.position.copy(h).sub(this.head[this.bones[d.parent].name]); else b.position.copy(h);
+    });
+  }
   // tp: dönüştürülmüş saklanan köşe konumları (x,y,z dizisi). Dinlenme duruşunu yeniden kurar.
   fit(tp) {
     const H = this.head;
