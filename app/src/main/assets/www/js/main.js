@@ -129,7 +129,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
       b.onclick = () => { view.setHairColor(hex); mark('#hairRow', hex); }; $('#hairRow').append(b);
     }
     $('#hairSel').onchange = e => view.setHair('hair', e.target.value || null);
-    $('#hairSel').value = 'short02'; mark('#hairRow', '#3b2a20'); view.setHair('hair', 'short02');
+    $('#hairSel').value = 'short01'; mark('#hairRow', '#3b2a20'); view.setHair('hair', 'short01');
     faceBox.insertAdjacentHTML('beforeend', `<label>Kaş biçimi</label><select id="browSel">${opts('brow')}</select><label>Kaş rengi</label><div class="sw" id="browRow"></div><label>Kirpik</label><select id="lashSel">${opts('lash')}</select>`);
     for (const [name, hex] of [['Siyah', '#1c1613'], ['Koyu kahve', '#3b2a20'], ['Kahve', '#5a3d2b'], ['Sarı', '#b08a4a'], ['Gri', '#8a8782']]) {
       const b = document.createElement('button'); b.dataset.k = hex; b.title = name; b.setAttribute('aria-label', name); b.style.background = hex;
@@ -213,7 +213,7 @@ function minorSafe(o) {
       o[kind] = alt ? alt.name : 'none';
     }
   }
-  if (!fem && o.hair && /long/i.test(o.hair)) o.hair = 'short02';
+  if (!fem && o.hair && /long/i.test(o.hair)) o.hair = 'short01';
   if (!(Number(o.age) < 18)) return o;
   const safeOf = kind => { const v = (data.clothes.variants || []).find(x => x.kind === kind && !MINOR_BLOCK.test(x.name) && okG(x.gender)); return v ? v.name : 'none'; };
   for (const kind of ['suit', 'hat', 'shoes', 'pants']) {
@@ -243,7 +243,7 @@ function faceVary(f) {
 const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || {}).name || 'none';
     const buildPrompt = wish => {
       const faceEx = {}; for (const [k] of FACE) faceEx[k] = 0;
-      const example = { age: 35, gender: 100, weight: 50, muscle: 50, height: 100, race: 'eu', body: 'standard', eye: 'brown', hair: 'short02', hair_color: 'darkbrown', brow_color: 'darkbrown', face: faceEx, suit: firstCloth('suit'), suit_color: 'original', shoes: firstCloth('shoes'), shoes_color: 'black', hat: 'none', hat_color: 'original', pants: firstCloth('pants'), pants_color: 'original', not: '' };
+      const example = { age: 35, gender: 100, weight: 50, muscle: 50, height: 100, race: 'eu', body: 'standard', eye: 'brown', hair: 'short01', hair_color: 'darkbrown', brow_color: 'darkbrown', face: faceEx, suit: firstCloth('suit'), suit_color: 'original', shoes: firstCloth('shoes'), shoes_color: 'black', hat: 'none', hat_color: 'original', pants: firstCloth('pants'), pants_color: 'original', not: '' };
       return [
         'Sen bir 3B insan karakter uygulaması için ayar üreten bir asistansın. Aşağıdaki kurallara ve alan listesine göre, mesajın EN ALTINDAKİ isteğe uygun karakter ayarlarını hazırla.',
         '',
@@ -424,7 +424,7 @@ const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || 
         for (const [key, spread] of Object.entries({ eyesize: 8, eyeopen: 8, eyedist: 7, eyetilt: 8, brow: 8, nosesize: 9, nosewidth: 8, nosetip: 8, mouthw: 8, lips: 8, chinw: 8, chinfwd: 8, cheek: 8, ear: 6, forehead: 7, headw: 7 })) {
           if (face[key] === undefined || Math.random() < 0.42) face[key] = randomInt(-spread, spread);
         }
-        const hat = Math.random() < 0.22 ? clothing('hat') : 'none';
+        const hat = 'none';
         const o = {
           age: randomInt(base.ageMin, base.ageMax), gender: genderValue,
           weight: vary(base.weight, 10, 30, 68), muscle: vary(base.muscle, 13, 20, 88),
