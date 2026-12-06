@@ -447,15 +447,31 @@ def read_delete(path):
         if len(p) == 2 and p[1].lstrip('-').isdigit(): out.update(range(int(p[0]), int(p[1]) + 1))
         elif len(p) == 1: out.add(int(p[0]))
     return sorted(v for v in out if v < nBody)
+FEMALE_ONLY = ('toigo_halter_dress', 'toigo_shift_dress', 'toigo_dress_with_tiered', 'toigo_bodice_dress', 'toigo_keyhole', 'toigo_camisole', 'toigo_strapless', 'toigo_cut_out', 'aethelraed_flapper')
 def cloth_meta(name):
-    kind = 'shoes' if 'shoes' in name else 'hat' if 'fedora' in name else 'suit' if 'suit' in name else None
-    gender = 'male' if name.startswith('male_') else 'female' if name.startswith('female_') else 'unisex'
+    if 'shoes' in name: kind = 'shoes'
+    elif 'fedora' in name: kind = 'hat'
+    elif any(w in name for w in ('pants', 'shorts', 'jeans')): kind = 'pants'
+    elif any(w in name for w in ('suit', 'dress', 'skirt', 'kimono', 'tunic')): kind = 'suit'
+    else: kind = None
+    if name.startswith('male_'): gender = 'male'
+    elif name.startswith('female_') or name.startswith(FEMALE_ONLY): gender = 'female'
+    else: gender = 'unisex'
     return kind, gender
-
+def _obj(folder, name):
+    import glob as _g, os as _o
+    p = _o.path.join(folder, name + '.obj')
+    return p if _o.path.exists(p) else sorted(_g.glob(_o.path.join(folder, '*.obj')))[0]
+def _tex(folder):
+    import glob as _g, os as _o
+    c = _g.glob(_o.path.join(folder, '*diffuse*.png'))
+    if not c:
+        c = [f for f in _g.glob(_o.path.join(folder, '*.png')) if not any(s in _o.path.basename(f).lower() for s in ('norm', 'spec', 'nrm'))]
+    return sorted(c)[0]
 def build_cloth(name, folder):
-    ov, ovt, of = read_obj(os.path.join(folder, name + '.obj'))
+    ov, ovt, of = read_obj(_obj(folder, name))
     sc, rows = read_mhclo(os.path.join(folder, name + '.mhclo'))
-    img = Image.open(glob.glob(os.path.join(folder, '*diffuse.png'))[0]).convert('RGBA'); W, H = img.size
+    img = Image.open(_tex(folder)).convert('RGBA'); W, H = img.size
     px = np.array(img)
     UV = np.array(ovt)
     Sx = np.array([abs(V[sc[a][0]][k] - V[sc[a][1]][k]) / sc[a][2] for k, a in enumerate('xyz')])
