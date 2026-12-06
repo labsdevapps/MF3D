@@ -1820,6 +1820,69 @@ function pairCarry(u, A, B) {
   hands(B, ['L', 'R'], 0.4);
 }
 
+// ---- Kategori 13 (devam): yatak kenarında öpüşme ----
+// Oturma pozu: bacaklar öne yere paralel, gövde p = [öne eğim, yaw, baş eğimi] ile karşıya döner
+const seatPose = (b, p) => {
+  b.P = {}; legsIn(b.P, 8);
+  for (const k of ['L', 'R']) legPose(b.P, k, 90, 0);
+  torso(b.P, p[0], p[1]);
+  bend(b.P, 'neck01', p[2] * 0.5); bend(b.P, 'head', p[2] * 0.5);
+  add(b.P, 'head', 0, 0.12 * p[1], -5 * cl01(Math.abs(p[1]) / 85));
+  b.y = -hipDrop(90, 0, b.m);
+};
+// ağzı hedefe (T) götüren gövde parametrelerini bulur
+function seatFit(b, T, yawSign) {
+  const lo = [0, yawSign < 0 ? -95 : 0, -25], hi = [40, yawSign < 0 ? 0 : 95, 25];
+  let p = [8, yawSign * 20, 0], st = [10, 25, 8];
+  const cost = q => { seatPose(b, q); return mouthW(b).sub(T).length(); };
+  let c = cost(p);
+  for (let it = 0; it < 22; it++) {
+    for (let i = 0; i < 3; i++) for (const sg of [1, -1]) {
+      const q = p.slice(); q[i] = Math.min(hi[i], Math.max(lo[i], q[i] + sg * st[i]));
+      const cc = cost(q); if (cc < c) { c = cc; p = q; }
+    }
+    st = st.map(v => v * 0.75);
+  }
+  return p;
+}
+const _seatCache = new WeakMap();
+function seatSolution(A, B) {
+  const hA = A.rig.head, hB = B.rig.head;
+  const sig = [hA['head'].y, hB['head'].y, hA['upperarm01_L'].x, hB['upperarm01_L'].x, hA['foot_L'].y, hB['foot_L'].y, A.rig.chestF, B.rig.chestF].map(v => v.toFixed(4)).join('|');
+  let m1 = _seatCache.get(A.rig); if (!m1) { m1 = new WeakMap(); _seatCache.set(A.rig, m1); }
+  const c = m1.get(B.rig); if (c && c.sig === sig) return c;
+  seatPose(A, [3, 0, 0]); seatPose(B, [3, 0, 0]);
+  const T = mouthW(A).add(mouthW(B)).multiplyScalar(0.5), dx = Math.sign(A.wx - B.wx) * 0.03;
+  const r = { sig, A: seatFit(A, T.clone().add(V3(dx, 0, 0)), -1), B: seatFit(B, T.clone().sub(V3(dx, 0, 0)), 1) };
+  m1.set(B.rig, r); return r;
+}
+
+// yatak kenarında öpüşme (6 sn): yan yana otururlar, gövdeler birbirine döner, erkek sağ eliyle kadının belini tutar,
+// kadın sol elini erkeğin omzuna koyar, dudaklar buluşur ve kalır; diğer eller dizlerde
+function pairBedKiss(u, A, B) {
+  const e = ease01(u / 0.3) - ease01((u - 0.8) / 0.2), w = 2 * A.rig.head['upperarm01_L'].x, L = A.m.legLen;
+  A.place(0.5 * w, 0, 0); B.place(-0.5 * w, 0, 0);
+  const sol = seatSolution(A, B), rest = [3, 0, 0], mv = 1.2 * Math.sin(TAU * 3 * u) * e;
+  for (const [b, p] of [[A, sol.A], [B, sol.B]]) {
+    seatPose(b, rest.map((r, i) => r + e * (p[i] - r)));
+    face(b.P, b.rig, { smile: 0, lid: 0.9 * e });
+    add(b.P, 'head', 0, 0, mv);
+  }
+  for (const b of [A, B]) for (const k of ['L', 'R']) b.hang(k);
+  const thighTop = (X, k) => { const t = X.fkW(['upperleg01_' + k, 'lowerleg01_' + k]); return t[0].add(t[1]).multiplyScalar(0.5).add(V3(0, 0.07 * L, 0)); };
+  // erkek: sağ el kadının sol belinde, sol el kendi dizinde
+  const restAR = A.fkW(['wrist_R'])[0], tAR = B.onTorso('spine01', [0.45 * w, 0, 0]);
+  A.reach('R', restAR.clone().lerp(tAR, e), V3(0, -1, -0.5), V3(-1, 0.15, 0), V3(0, 0, 1));
+  const restAL = A.fkW(['wrist_L'])[0];
+  A.reach('L', restAL.clone().lerp(thighTop(A, 'L'), e), V3(0, -0.3, 1), V3(0, 0, 1), V3(0, -1, 0));
+  // kadın: sol el erkeğin omzunda, sağ el kendi dizinde
+  const restBL = B.fkW(['wrist_L'])[0], tBL = A.fkW(['shoulder01_R'])[0].add(V3(0, 0.03 * L, 0));
+  B.reach('L', restBL.clone().lerp(tBL, e), V3(0, -1, -0.6), V3(1, 0.2, 0), V3(0, -1, 0));
+  const restBR = B.fkW(['wrist_R'])[0];
+  B.reach('R', restBR.clone().lerp(thighTop(B, 'R'), e), V3(0, -0.3, 1), V3(0, 0, 1), V3(0, -1, 0));
+  hands(A, ['L', 'R'], 0.5); hands(B, ['L', 'R'], 0.4);
+}
+
 function runPair(build, t, m, role) {
   const male = role === 'M', self = new Body(m.rig), other = new Body(scaledRig(m.rig, male ? PAIR_RATIO : 1 / PAIR_RATIO));
   other.dy = m.rig.ground - other.rig.ground;
@@ -1906,6 +1969,7 @@ export const CLIPS = [
   ...pairClips('cift_elele', 'El ele tutuşma', 'yetiskin', 5, pairHoldHands, true),
   ...pairClips('cift_masaj', 'Omuz masajı', 'yetiskin', 6, pairMassage, true),
   ...pairClips('cift_gelin', 'Gelin kucağı', 'yetiskin', 6, pairCarry, true),
+  ...pairClips('cift_yatak_opusme', 'Yatak kenarında öpüşme', 'yetiskin', 6, pairBedKiss, true),
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
