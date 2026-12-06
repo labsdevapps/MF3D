@@ -52,14 +52,15 @@ textarea{width:100%;margin:6px 0;padding:10px;border-radius:8px;border:1px solid
 <div id="panel">
   <button id="toggle" aria-label="Paneli aç/kapat">⌄</button>
   <h4>İstediğim karakter</h4>
-  <textarea id="wish" rows="3" placeholder="Örn: 35 yaşında, esmer, kıvırcık saçlı, güler yüzlü bir adam. Takım elbise giysin."></textarea>
-  <div class="row" id="aiRow"><button data-ai="claude">Claude</button><button data-ai="chatgpt">ChatGPT</button><button data-ai="gemini">Gemini</button></div>
-  <div class="hint">1) Bir yapay zekâ butonuna bas: hazır metin uygulamaya gelir, Gönder'e bas. 2) Gelen cevabı kopyala. 3) Buraya dönüp aşağıdaki butona bas.</div>
+  <textarea id="wish" rows="3" placeholder="Örn: 35 yaşında, kilolu, mavi gözlü, kıvırcık saçlı bir kadın. Siyah takım elbise giysin."></textarea>
+  
+  <div class="hint">Yaş, cinsiyet, kilo, boy, göz ve saç rengi, saç modeli, yüz özellikleri ve giysiyi yazabilirsin. Yazmadıkların rastgele seçilir.</div>
+  <button id="applyChar">✨ Yazdığımdan karakteri oluştur</button>
   <button type="button" id="photoBtn">📷 Fotoğraftan yüz oranı al</button>
 <input type="file" id="photoIn" accept="image/*" hidden>
 <div class="seg" id="sexRow"><button type="button" data-k="kiz">♀ Kadın</button><button type="button" data-k="erkek">♂ Erkek</button></div>
 <div class="hint" id="photoStatus">Önce cinsiyeti seç, sonra fotoğrafı yükle.</div>
-<button id="applyChar">Cevabı panodan yapıştır ve karakteri oluştur</button>
+
   <button id="randomChar">✦ Güzel rastgele karakter oluştur</button>
   <label>Yaş <span id="yearsOut"></span></label><input id="age" type="range" min="1" max="90" value="30">
   <label>Cinsiyet <span>kadın ↔ erkek</span></label><input id="gender" type="range" min="0" max="100" value="50">

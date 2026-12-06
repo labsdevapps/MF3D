@@ -1,4 +1,5 @@
 import { analyzePhoto } from './photo.js';
+import { parseWish, applyWish } from './wish.js';
 import { loadData, Body, ageFromYears } from './morph.js';
 import { View } from './view.js';
 import { CATEGORIES, CLIPS } from './anim.js';
@@ -215,7 +216,7 @@ function minorSafe(o) {
       o[kind] = alt ? alt.name : 'none';
     }
   }
-  if (!fem && o.hair && /long/i.test(o.hair)) o.hair = 'short01';
+  if (!fem && o.hair && /long/i.test(o.hair) && !o.hairLocked) o.hair = 'short01';
   // Iskelet eslesmesi dusuk kiyafetler gecici olarak devre disi (kopuk/delik gorunumu)
   const BAD_CLOTH = ['toigo_fisherman_sweater', 'skalldyrssuppe_tube_top_funky_colors', 'cortu_cargo_pants', 'cortu_jeans_shorts', 'toigo_wool_pants', 'toigo_bodice-style_top'];
   for (const kind of ['suit', 'shoes', 'hat', 'pants']) {
@@ -415,7 +416,11 @@ const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || 
     $('#randomChar').onclick = async () => {
       const btn = $('#randomChar'); btn.disabled = true;
       try {
-        const base = randomPick(RANDOM_ARCHETYPES);
+        const wv = (window.__wish && window.__wish.ov) || {};
+        let pool = RANDOM_ARCHETYPES;
+        if (wv.gender !== undefined) pool = pool.filter(a => a.gender === wv.gender);
+        if (wv.age !== undefined) pool = pool.slice().sort((a, b) => Math.abs((a.ageMin + a.ageMax) / 2 - wv.age) - Math.abs((b.ageMin + b.ageMax) / 2 - wv.age)).slice(0, 4);
+        const base = randomPick(pool);
         const genderValue = base.gender;
         const gender = genderValue >= 50 ? 'male' : 'female';
         const clothing = kind => {
@@ -447,6 +452,7 @@ const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || 
           pants: (clothing('pants') !== 'none' ? clothing('pants') : firstCloth('pants')), pants_color: randomColor(['black', 'gray', 'blue', 'brown', 'green']),
           hat, hat_color: randomColor(['black', 'gray', 'red', 'blue', 'brown'])
         };
+        applyWish(o, window.__wish && window.__wish.ov, data);
         await applyChar(minorSafe(o), { silent: true });
         // Kaş ve kirpik varyasyonlarını da mevcut seçim alanlarına uygula.
         if (brows.length) { const b = randomPick(brows).name; $('#browSel').value = b; view.setHair('brow', b); }
@@ -458,18 +464,6 @@ const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || 
     const AI_URL = { claude: 'https://claude.ai/new', chatgpt: 'https://chatgpt.com/', gemini: 'https://gemini.google.com/app' };
     const copyTxt = async t => { try { if (bridge && bridge.copyText) return !!bridge.copyText(t); await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } };
     const pasteTxt = async () => { try { if (bridge && bridge.pasteText) return String(bridge.pasteText() || ''); return await navigator.clipboard.readText(); } catch (e) { return ''; } };
-    document.querySelectorAll('#aiRow button').forEach(b => b.onclick = async () => {
-      const wish = $('#wish').value.trim();
-      if (!wish) { toast('Önce istediğin karakteri yaz'); return; }
-      const prompt = buildPrompt(wish);
-      const copied = await copyTxt(prompt);
-      let how = '';
-      try { if (bridge && bridge.shareToAi) how = String(bridge.shareToAi(b.dataset.ai, prompt)); } catch (e) { how = ''; }
-      if (how === 'share') { toast('Metin yapay zekâya gönderildi. Gönder\'e bas, cevabı kopyalayıp buraya dön.'); return; }
-      if (!copied) { toast('Metin kopyalanamadı'); return; }
-      toast('Metin kopyalandı. Yapay zekâda yapıştır, gelen cevabı kopyalayıp buraya dön.');
-      if (bridge && bridge.openAi) bridge.openAi(b.dataset.ai); else window.open(AI_URL[b.dataset.ai], '_blank');
-    });
     $('#photoBtn').onclick = () => $('#photoIn').click();
 $('#photoIn').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
@@ -479,13 +473,13 @@ $('#photoIn').onchange = async e => {
   e.target.value = '';
 };
 $('#applyChar').onclick = async () => {
-      const btn = $('#applyChar'); btn.disabled = true;
-      try {
-        const t = (await pasteTxt()).trim();
-        if (!t) throw new Error('Pano boş: yapay zekânın cevabını kopyala');
-        if (t.includes('İSTEĞİM:')) throw new Error('Panoda hâlâ hazır metin var: yapay zekânın cevabını kopyala');
-        await applyChar(minorSafe(parseReply(t)));
-      } catch (e) { toast(e.message || String(e)); } finally { btn.disabled = false; }
+      const btn = $('#applyChar'), text = $('#wish').value.trim();
+      if (!text) { toast('Önce istediğin karakteri yaz'); return; }
+      const w = parseWish(text);
+      btn.disabled = true; window.__wish = w;
+      try { await $('#randomChar').onclick(); }
+      finally { window.__wish = null; btn.disabled = false; }
+      toast((w.summary.length ? 'Anlaşılan: ' + w.summary.join(', ') + '. Yazmadıkların rastgele seçildi.' : 'Yazıdan bir özellik anlaşılamadı, rastgele oluşturuldu.') + (w.notes ? ' ' + w.notes : ''));
     };
     mark('#raceRow', 'eu');
     window.mh = { view, body };
