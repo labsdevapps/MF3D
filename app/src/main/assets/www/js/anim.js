@@ -709,6 +709,37 @@ function halay(t, m) {
   return { P, y: -Math.min(...dr) - 0.01 * m.legLen * dip, rootRot: [0, 3 * sw, 0] };
 }
 
+// horon - Doğu Karadeniz (1,6 sn, 8 vuruş): sağ-sol-sağ üç ayak vuruşu + serbest bacak savurma, sonra aynası;
+// tüm vücut titrer, omuzlar silkilir, eller aşağıda ve yarım yukarıda tutuşta pompalanır, gövde öne
+function horon(t, m) {
+  const P = {}, u = t % 1, rig = m.rig, a = TAU * u, b = u * 8, dr = [];
+  const j = Math.floor(b) % 4, fr = b - Math.floor(b), grp = Math.floor(b / 4) % 2;
+  const lead = grp === 0 ? 'R' : 'L';
+  const lift = Math.sin(Math.PI * Math.min(1, fr / 0.7)), tr = Math.sin(a * 8);
+  const dipv = 0.5 + 0.5 * Math.cos(TAU * (b - 0.7));
+  legsIn(P, 8);
+  for (const k of ['L', 'R']) {
+    const isLead = k === lead;
+    let f = 0, kn = 18 + 4 * tr, ab = 0;
+    if (isLead && (j === 0 || j === 2)) { f = 12 * lift; kn = 18 + 40 * lift; ab = 6 * lift; }
+    else if (!isLead && j === 1) { f = 12 * lift; kn = 18 + 40 * lift; ab = -4 * lift; }
+    else if (!isLead && j === 3) { f = 36 * lift; kn = 14 + 16 * lift; }
+    dr.push(dleg(P, k, f, kn, m, ab));
+  }
+  const qL = lean(P, 8 + 3 * dipv);
+  bend(P, 'neck01', -6);
+  add(P, 'spine03', 0, 2 * Math.sin(a * 2), 1.5 * tr);
+  add(P, 'spine02', 0, 0, Math.sin(a * 10));
+  add(P, 'head', 1.5 * Math.sin(a * 10), 0, 0);
+  const pump = Math.sin(a * 4);
+  for (const k of ['L', 'R']) {
+    const sx = S[k];
+    add(P, 'clavicle_' + k, 0, 0, S[k] * 3 * Math.sin(a * 10 + (k === 'L' ? 0 : 1)));
+    armChain(P, k, rig, V3(sx * 0.55, -0.85, 0.1), V3(sx * 0.45, -0.55 + 0.35 * pump, 0.7), qL);
+  }
+  return { P, y: -Math.min(...dr) - 0.012 * m.legLen * dipv, x: 0.008 * m.legLen * Math.sin(a * 2) };
+}
+
 export const CATEGORIES = [
   { id: 'temel', name: '1. Temel hareketler' },
   { id: 'durus', name: '2. Duruşlar' },
@@ -749,6 +780,7 @@ export const CLIPS = [
   { id: 'tango', name: 'Tango', cat: 'dans', dur: 4, fn: tango },
   { id: 'charleston', name: 'Çarliston', cat: 'dans', dur: 1.2, fn: charleston },
   { id: 'halay', name: 'Halay (Delilo)', cat: 'dans', dur: 3.2, fn: halay },
+  { id: 'horon', name: 'Horon', cat: 'dans', dur: 1.6, fn: horon },
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
