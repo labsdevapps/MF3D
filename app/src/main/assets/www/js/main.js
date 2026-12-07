@@ -170,7 +170,7 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     // hareket listesi (kategorilere göre)
     const box = $('#animBox'), chosen = new Set();
     const none = document.createElement('div'); none.className = 'anim';
-    none.innerHTML = '<button class="on" data-id="">Hareketsiz</button>'; box.append(none);
+    none.innerHTML = '<button class="on" data-id="">Hareketsiz (T-poz)</button>'; box.append(none);
     const setOn = id => box.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
     none.firstChild.onclick = () => { view.play(null); setOn(''); };
     for (const cat of CATEGORIES) {

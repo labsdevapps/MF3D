@@ -69,6 +69,23 @@ select.chipped{display:none}
 .anim button::before{content:"\25B6  ";font-size:11px;opacity:.7}
 .anim button.on::before{content:"\25A0  "}
 .anim button[data-id=""]::before{content:""}
+
+/* --- UX iyileştirmeleri --- */
+.pane{padding-top:6px}
+#head::after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;background:linear-gradient(var(--card),rgba(38,44,53,0));pointer-events:none}
+#foot::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:18px;background:linear-gradient(rgba(38,44,53,0),var(--card));pointer-events:none}
+#applyChar{background:rgba(79,140,255,.16);border:1px solid var(--acc);color:#d6e4ff}
+#randomChar{background:none;border:1px solid #3a424d;color:var(--fg)}
+#export{padding:14px;font-size:16px;font-weight:600;box-shadow:0 2px 10px rgba(79,140,255,.35)}
+.anim[hidden],#animBox h4[hidden],#animEmpty[hidden]{display:none}
+.anim button{padding:11px 10px}
+.anim input{width:26px;height:26px}
+.anim button[data-id=""]::before{content:"\25A0  ";font-size:11px;opacity:.7}
+#animSearch{width:100%;margin:6px 0;padding:10px 12px;border-radius:10px;border:1px solid #3a424d;background:#1c2128;color:var(--fg);font-size:16px}
+#animNote{color:var(--fg);font-size:12.5px;margin:2px 0 6px;padding:7px 10px;background:#1c2128;border-radius:8px;line-height:1.4}
+#animEmpty{color:var(--mut);font-size:13px;padding:14px 4px;text-align:center}
+.cb{display:flex;flex-direction:column;align-items:center;gap:2px}
+.cb span{font-size:10px;color:var(--fg);text-shadow:0 1px 3px #000,0 0 6px #000}
 </style>
 </head>
 <body>
@@ -118,14 +135,17 @@ select.chipped{display:none}
 
   <section class="pane" data-pane="move">
     <h4>Hareket</h4>
-    <div class="hint">Önizlemek için adına dokun. Sağdaki kutu işaretliyse GLB dosyasına yazılır.</div>
+    <div class="hint">Önizlemek için hareketin adına dokun. Sağdaki kutuyu işaretlersen o hareket GLB dosyasına eklenir.</div>
+    <input id="animSearch" type="search" placeholder="Hareket ara…" autocomplete="off" aria-label="Hareket ara">
     <div class="quick"><button type="button" id="animAll">Hepsini seç</button><button type="button" id="animNone">Hiçbirini seçme</button><span id="animCount">0 hareket seçili</span></div>
+    <div id="animNote"></div>
     <div id="animBox"></div>
+    <div id="animEmpty" hidden>Eşleşen hareket yok.</div>
   </section>
 
   <div id="foot"><button id="export">GLB olarak kaydet</button></div>
 </div>
-<div id="cam"><button type="button" id="faceFocus" aria-label="Yüze odaklan" title="Yüze odaklan">◎</button><button type="button" id="camReset" aria-label="Kamerayı sıfırla" title="Kamerayı sıfırla">⟲</button></div>
+<div id="cam"><div class="cb"><button type="button" id="faceFocus" aria-label="Yüze odaklan" title="Yüze odaklan">◎</button><span>Yüz</span></div><div class="cb"><button type="button" id="camReset" aria-label="Kamerayı sıfırla" title="Kamerayı sıfırla">⟲</button><span>Kamera</span></div></div>
 <div id="toast" hidden></div>
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/ui.js"></script>

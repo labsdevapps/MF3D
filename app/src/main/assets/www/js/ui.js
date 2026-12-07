@@ -113,12 +113,37 @@ faceBox.addEventListener('click', e => {
 
 // ---- hareketler: hepsini seç / kaldır + sayaç ----
 const animBox = $('#animBox');
-const count = () => { $('#animCount').textContent = $$('input[type=checkbox]', animBox).filter(c => c.checked).length + ' hareket seçili'; };
+const count = () => {
+  const n = $$('input[type=checkbox]', animBox).filter(c => c.checked).length;
+  $('#animCount').textContent = n + ' hareket seçili';
+  const on = animBox.querySelector('.anim button.on'), name = on && on.dataset.id ? on.textContent : '';
+  $('#animNote').textContent = 'Önizleme: ' + (name || 'yok (T-poz)') + ' · GLB\'ye eklenecek: ' + (n ? n + ' hareket' : 'hiçbiri (hareketsiz kaydedilir)');
+};
 const setAll = v => {
-  $$('input[type=checkbox]', animBox).forEach(c => { if (c.checked !== v) { c.checked = v; c.dispatchEvent(new Event('change', { bubbles: true })); } });
+  $$('input[type=checkbox]', animBox).filter(c => !c.closest('.anim').hidden).forEach(c => { if (c.checked !== v) { c.checked = v; c.dispatchEvent(new Event('change', { bubbles: true })); } });
   count(); buzz();
 };
 animBox.addEventListener('change', count);
+animBox.addEventListener('click', count);
+new MutationObserver(count).observe(animBox, { childList: true });
+count();
+// arama: ad eşleşmeyen satırları ve boş kalan kategori başlıklarını gizle
+const trLow = s => s.toLocaleLowerCase('tr');
+$('#animSearch').addEventListener('input', e => {
+  const q = trLow(e.target.value.trim());
+  let head = null, shown = 0, any = 0;
+  const flush = () => { if (head) head.hidden = q !== '' && !shown; };
+  for (const el of animBox.children) {
+    if (el.tagName === 'H4') { flush(); head = el; shown = 0; continue; }
+    if (!el.classList.contains('anim')) continue;
+    const id = el.firstChild.dataset.id;
+    if (!id) { el.hidden = q !== ''; continue; }
+    const ok = !q || trLow(el.firstChild.textContent).includes(q);
+    el.hidden = !ok; if (ok) { shown++; any++; }
+  }
+  flush();
+  $('#animEmpty').hidden = !q || any > 0;
+});
 $('#animAll').onclick = () => setAll(true);
 $('#animNone').onclick = () => setAll(false);
 
