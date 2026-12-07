@@ -237,8 +237,8 @@ function minorSafe(o) {
   if (o.pants === 'none') o.pants = safeOf('pants');
   return o;
 }
-// Gorunum tipi: dunya nufus dagilimina yakin agirlikli secim
-const RACE_WEIGHTS = [['as', 59], ['af', 18], ['mix', 14], ['eu', 9]];
+// Gorunum tipi: dort secenek esit olasilikli
+const RACE_WEIGHTS = [['as', 25], ['af', 25], ['mix', 25], ['eu', 25]];
 function pickRaceWeighted() {
   const total = RACE_WEIGHTS.reduce((s, [, w]) => s + w, 0);
   let r = Math.random() * total;
