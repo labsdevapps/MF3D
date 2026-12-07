@@ -1,4 +1,4 @@
-package com.labsdevapps.makehuman3d;
+package com.labsdevapps.mf3d;
 
 import android.app.Activity;
 import android.content.ClipData;
