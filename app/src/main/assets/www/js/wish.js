@@ -238,6 +238,10 @@ export function parseWish(text) {
   else if (has('esofman') || seq('spor', 'kiyafet') || seq('spor', 'takim')) ov.pref.suit = 'sport';
   else if (has('kimono')) ov.pref.suit = 'kimono';
   else if (has('tunik')) ov.pref.suit = 'tunic';
+  else if (has('bikini')) ov.pref.suit = 'bikini';
+  else if (has('mayo')) ov.pref.suit = 'swim';
+  else if (seq('plaj', 'elbise')) ov.pref.suit = 'beach';
+  else if (seq('gece', 'elbise') || has('balo')) ov.pref.suit = 'evening';
   else if (seq('takim', 'elbise') || has('smokin', 'kostum', 'ceket', 'resmi', 'takim') || T.includes('sik')) ov.pref.suit = 'elegant';
   else if (has('elbise')) ov.pref.suit = 'dress';
   else if (has('gunluk', 'rahat', 'tisort', 'gomlek', 'kazak', 'casual')) ov.pref.suit = 'casual';
@@ -277,17 +281,18 @@ export function applyWish(o, ov, data) {
   const fem = Number(o.gender) < 50;
   const okG = g => !g || g === 'unisex' || (fem ? g === 'female' : g === 'male');
   const CV = data.clothes.variants;
-  const pickBy = (kind, re) => {
-    const l = CV.filter(v => v.kind === kind && okG(v.gender) && (!re || re.test(v.name)));
+  const adultOk = o.age === undefined || Number(o.age) >= 18;     // +18 giysiler yalnızca yetişkin karakterde
+  const pickBy = (kind, re, wantAdult) => {
+    const l = CV.filter(v => v.kind === kind && okG(v.gender) && (!re || re.test(v.name)) && (!v.adult || (wantAdult && adultOk)));
     return l.length ? l[Math.floor(Math.random() * l.length)].name : null;
   };
   if (pref && pref.suit) {
-    const RE = { elegant: /elegant/, casual: /casual|t-shirt/, work: /work/, sport: /sport/, dress: /dress|flapper/, kimono: /kimono/, tunic: /tunic/ };
-    const FB = { sport: ['casual'], work: ['casual'], dress: ['elegant', 'casual'], kimono: ['elegant', 'casual'], tunic: ['casual', 'elegant'] };
-    const NM = { sport: 'spor kıyafet', work: 'iş kıyafeti', dress: 'elbise', kimono: 'kimono', tunic: 'tunik', elegant: 'şık takım', casual: 'günlük takım' };
+    const RE = { elegant: /elegant/, casual: /casual|t-shirt/, work: /work/, sport: /sport/, dress: /dress|flapper/, kimono: /kimono/, tunic: /tunic/, bikini: /bikini/, swim: /swimsuit|trunks/, beach: /beach_dress/, evening: /evening_dress/ };
+    const FB = { sport: ['casual'], work: ['casual'], dress: ['elegant', 'casual'], kimono: ['elegant', 'casual'], tunic: ['casual', 'elegant'], bikini: ['swim'], swim: [], beach: ['dress'], evening: ['dress', 'elegant'] };
+    const NM = { sport: 'spor kıyafet', work: 'iş kıyafeti', dress: 'elbise', kimono: 'kimono', tunic: 'tunik', elegant: 'şık takım', casual: 'günlük takım', bikini: 'bikini', swim: 'mayo', beach: 'plaj elbisesi', evening: 'gece elbisesi' };
     const order = [pref.suit].concat(FB[pref.suit] || [], ['elegant', 'casual']);
     for (let i = 0; i < order.length; i++) {
-      const n = pickBy('suit', RE[order[i]]);
+      const n = pickBy('suit', RE[order[i]], ['bikini', 'swim', 'beach', 'evening'].includes(order[i]));
       if (n) { o.suit = n; if (i > 0) ov.missing = (ov.missing || []).concat(NM[pref.suit]); break; }
     }
   }
