@@ -8,21 +8,24 @@ import { setValue, clickRow, frames, toast } from './saved.js';
 const $ = s => document.querySelector(s);
 const WHITE = '#f2f2f2', BLACK = '#2a2a2e', GRAY = '#8d8f94', BLUE = '#2f6fb5', RED = '#c0392b', GREEN = '#3f8f4f', BROWN = '#7a5230';
 const F1 = 'female_casualsuit01', F2 = 'female_casualsuit02', FE = 'female_elegantsuit01';
+const EMT = { kadin: 'elvs_emt_uniform_jacket_female', erkek: 'elvs_emt_uniform_jacket_male' }, EMTP = { kadin: 'elvs_emt_uniform_pants_female', erkek: 'elvs_emt_uniform_pants_male' };
+const FIRE = { kadin: 'elvs_racing_fire_suit_female1', erkek: 'elvs_racing_fire_suit_male1' };
+const COV = 'elvs_male_coveralls_1', TENNIS = 'punkduck_tennis_dress';
 const M1 = 'male_casualsuit01', M2 = 'male_casualsuit02', ME = 'male_elegantsuit01', MW = 'male_worksuit01';
 
 const ROLES = [
   { name: 'Doktor',     icon: '🩺', age: [30, 55], kadin: FE, erkek: ME, color: WHITE, hazir: [] },
-  { name: 'Hemşire',    icon: '💉', age: [23, 45], kadin: F1, erkek: M1, color: BLUE,  hazir: [] },
+  { name: 'Hemşire',    icon: '💉', age: [23, 45], kadin: EMT.kadin, erkek: EMT.erkek, pants: EMTP, color: '', hazir: ['kadin', 'erkek'] },
   { name: 'Öğretmen',   icon: '📚', age: [26, 58], kadin: FE, erkek: M2, color: '',    hazir: [] },
   { name: 'Aşçı',       icon: '🍳', age: [24, 55], kadin: F2, erkek: M1, color: WHITE, hazir: [] },
   { name: 'Polis',      icon: '👮', age: [23, 45], kadin: F1, erkek: MW, color: BLACK, hazir: [], muscle: 62 },
-  { name: 'İtfaiyeci',  icon: '🚒', age: [23, 45], kadin: F2, erkek: MW, color: RED,   hazir: [], muscle: 70 },
+  { name: 'İtfaiyeci',  icon: '🚒', age: [23, 45], kadin: FIRE.kadin, erkek: FIRE.erkek, pants: { kadin: '', erkek: '' }, color: '', hazir: ['kadin', 'erkek'], muscle: 70 },
   { name: 'Çiftçi',     icon: '🌾', age: [28, 65], kadin: F1, erkek: MW, color: GREEN, hazir: [] },
-  { name: 'Tamirci',    icon: '🔧', age: [22, 58], kadin: F2, erkek: MW, color: '',    hazir: ['erkek'] },
+  { name: 'Tamirci',    icon: '🔧', age: [22, 58], kadin: F2, erkek: COV, pants: { erkek: '' }, color: '', hazir: ['erkek'] },
   { name: 'İş insanı',  icon: '💼', age: [28, 60], kadin: FE, erkek: ME, color: '',    hazir: ['kadin', 'erkek'] },
-  { name: 'Sporcu',     icon: '🏃', age: [19, 34], kadin: F1, erkek: M2, color: GRAY,  hazir: [], muscle: 78 },
+  { name: 'Sporcu',     icon: '🏃', age: [19, 34], kadin: TENNIS, erkek: M2, pants: { kadin: '' }, color: GRAY, colorBy: { kadin: '' }, hazir: ['kadin'], muscle: 78 },
   { name: 'Garson',     icon: '🍽️', age: [20, 40], kadin: FE, erkek: ME, color: BLACK, hazir: [] },
-  { name: 'İnşaat işçisi', icon: '👷', age: [22, 55], kadin: F2, erkek: MW, color: BROWN, hazir: [], muscle: 68 }
+  { name: 'İnşaat işçisi', icon: '👷', age: [22, 55], kadin: F2, erkek: COV, pants: { erkek: '' }, color: '', hazir: ['erkek'], muscle: 68 }
 ];
 
 // Küçük resim dosyaları: roles/<meslek>_<kadin|erkek>.jpg (örnek görünüm; her üretimde kişi değişir)
@@ -43,7 +46,9 @@ async function create(role, sex) {
     if (role.muscle) { setValue('muscle', rnd(role.muscle - 6, role.muscle + 6), 'input'); setValue('weight', rnd(40, 55), 'input'); }
     setValue('bodySel', '', 'change');
     setValue('suitSel', role[sex], 'change');
-    clickRow('suitRow', role.color);
+    const pn = role.pants && role.pants[sex];
+    if (pn !== undefined) { setValue('pantsSel', pn, 'change'); clickRow('pantsRow', ''); }
+    clickRow('suitRow', role.colorBy && role.colorBy[sex] !== undefined ? role.colorBy[sex] : role.color);
     // Genç karakterde gri saç olmasın
     if (age < 50 && $('#hairRow button.on')?.dataset.k === '#9a9893') {
       clickRow('hairRow', '#3b2a20'); clickRow('browRow', '#3b2a20');

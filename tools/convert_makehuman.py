@@ -66,7 +66,8 @@ for _f in _glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'h
     HAIR_IDS |= {i for r in read_mhclo(_f)[1] for i in r[0]}
 # giysiler (tools/clothes/<ad>/): her klasör bir .mhclo + .obj + *_diffuse.png
 CLO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'clothes')
-CLOTH_DIRS = sorted(_glob.glob(os.path.join(CLO_DIR, '*')))
+# Mesleki giysiler (elvs_*, punkduck_*) listenin sonuna: mevcut sıra ve varsayılan seçim değişmesin
+CLOTH_DIRS = sorted(_glob.glob(os.path.join(CLO_DIR, '*')), key=lambda d: (os.path.basename(d).startswith(('elvs_', 'punkduck_')), os.path.basename(d)))
 CLOTH_IDS = set()
 for _d in CLOTH_DIRS: CLOTH_IDS |= {i for r in read_mhclo(_glob.glob(os.path.join(_d, '*.mhclo'))[0])[1] for i in r[0]}
 # kas gövdeleri (tools/bodies/<ad>/): .proxy (taban modele referans) + .obj (kendi UV'leri)
@@ -452,10 +453,10 @@ def cloth_meta(name):
     if 'shoes' in name: kind = 'shoes'
     elif 'fedora' in name: kind = 'hat'
     elif any(w in name for w in ('pants', 'shorts', 'jeans')): kind = 'pants'
-    elif any(w in name for w in ('suit', 'dress', 'skirt', 'kimono', 'tunic')): kind = 'suit'
+    elif any(w in name for w in ('suit', 'dress', 'skirt', 'kimono', 'tunic', 'jacket', 'coverall')): kind = 'suit'
     else: kind = None
-    if name.startswith('male_'): gender = 'male'
-    elif name.startswith('female_') or name.startswith(FEMALE_ONLY): gender = 'female'
+    if name.startswith('male_') or name.endswith('_male') or name.endswith('_male1') or 'male_coverall' in name: gender = 'male'
+    elif name.startswith('female_') or name.endswith('_female') or name.endswith('_female1') or name.startswith(FEMALE_ONLY) or name == 'punkduck_tennis_dress': gender = 'female'
     else: gender = 'unisex'
     return kind, gender
 def _obj(folder, name):
