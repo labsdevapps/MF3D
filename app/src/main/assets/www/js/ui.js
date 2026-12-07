@@ -6,8 +6,8 @@ const panel = $('#panel'), head = $('#head'), grip = $('#grip');
 
 // ---- panel yüksekliği: küçük (sadece sekmeler) / orta / büyük ----
 const peekH = () => head.offsetHeight;
-const midH = () => Math.round(innerHeight * 0.42);
-const tallH = () => Math.round(innerHeight * 0.78);
+const midH = () => Math.round(innerHeight * 0.60);
+const tallH = () => Math.round(innerHeight * 0.85);
 let rz = 0;
 function setH(h) {
   h = Math.max(peekH(), Math.min(tallH(), h));
