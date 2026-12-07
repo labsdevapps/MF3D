@@ -30,7 +30,7 @@ select{width:100%;margin:4px 0;padding:10px;border-radius:8px;border:1px solid #
 .sw button.on{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
 #faceReset{width:100%;margin:10px 0 2px;padding:10px;border:1px solid #3a424d;background:none;color:var(--fg);border-radius:10px;font-size:13px}
 #export{width:100%;margin:10px 0 4px;padding:12px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:15px}
-#export:disabled{opacity:.6}
+#export:disabled,#exportGltf:disabled{opacity:.6}
 #toast{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));background:#222b;color:#fff;padding:10px 12px;border-radius:10px;font-size:13px;z-index:8}
 #loading{position:fixed;inset:0;display:grid;place-items:center;color:var(--mut)}
 textarea{width:100%;margin:6px 0;padding:10px;border-radius:8px;border:1px solid #3a424d;background:#1c2128;color:#e6e9ee;font:16px system-ui,sans-serif;resize:none}
@@ -50,6 +50,10 @@ textarea{width:100%;margin:6px 0;padding:10px;border-radius:8px;border:1px solid
 .pane{display:none;padding-bottom:12px}
 .pane.on{display:block}
 #foot{position:sticky;bottom:0;z-index:3;background:var(--card);margin:0 -14px;padding:8px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #323a45}
+#foot{display:flex;gap:10px}
+#foot button{flex:1;margin:0!important;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.2}
+#foot small{font-size:12px;font-weight:400;opacity:.85}
+#exportGltf{border:1px solid var(--acc);border-radius:10px;background:rgba(79,140,255,.16);color:#d6e4ff;padding:14px;font-size:16px;font-weight:600}
 #foot #export{margin:0}
 #panel.peek #foot,#panel.peek .pane{display:none}
 #cam{position:fixed;right:12px;top:64px;display:flex;flex-direction:column;gap:8px;z-index:5}
@@ -135,7 +139,7 @@ select.chipped{display:none}
 
   <section class="pane" data-pane="move">
     <h4>Hareket</h4>
-    <div class="hint">Önizlemek için hareketin adına dokun. Sağdaki kutuyu işaretlersen o hareket GLB dosyasına eklenir.</div>
+    <div class="hint">Önizlemek için hareketin adına dokun. Sağdaki kutuyu işaretlersen o hareket kaydedilen dosyaya eklenir.</div>
     <input id="animSearch" type="search" placeholder="Hareket ara…" autocomplete="off" aria-label="Hareket ara">
     <div class="quick"><button type="button" id="animAll">Hepsini seç</button><button type="button" id="animNone">Hiçbirini seçme</button><span id="animCount">0 hareket seçili</span></div>
     <div id="animNote"></div>
@@ -143,7 +147,7 @@ select.chipped{display:none}
     <div id="animEmpty" hidden>Eşleşen hareket yok.</div>
   </section>
 
-  <div id="foot"><button id="export">GLB olarak kaydet</button></div>
+  <div id="foot"><button id="export"><b>KAYDET</b><small>(.GLB)</small></button><button id="exportGltf"><b>KAYDET</b><small>(.GLTF)</small></button></div>
 </div>
 <div id="cam"><div class="cb"><button type="button" id="faceFocus" aria-label="Yüze odaklan" title="Yüze odaklan">◎</button><span>Yüz</span></div><div class="cb"><button type="button" id="camReset" aria-label="Kamerayı sıfırla" title="Kamerayı sıfırla">⟲</button><span>Kamera</span></div></div>
 <div id="toast" hidden></div>

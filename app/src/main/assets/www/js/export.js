@@ -6,7 +6,7 @@ import { JAW_MAX } from './view.js';
 
 // Geçerli vücudu, seçilen hareketlerle .glb olarak üretir (metre cinsinden, ayaklar y=0'da).
 // Kaplama (giysi) rengi köşe renklerinde yazılı olduğu için dosyada da bulunur.
-export function buildGLB(view, ids) {
+export function buildGLB(view, ids, binary = true) {
   view.computeCover(); view.writeIndex();          // giysi altındaki gövde üçgenlerini güncel ölçülerle gizle
   const k = 0.1;                                   // MakeHuman birimi (desimetre) -> metre
   const src = view.geo, P = src.attributes.position.array;
@@ -30,7 +30,7 @@ export function buildGLB(view, ids) {
   const scene = new THREE.Scene(); scene.name = 'MakeHuman3D'; scene.add(mesh);
   const clips = ids.map(id => buildClip(CLIPS.find(c => c.id === id), rig));
   return new Promise((ok, no) =>
-    new GLTFExporter().parse(scene, ok, no, { binary: true, animations: clips, onlyVisible: false }));
+    new GLTFExporter().parse(scene, ok, no, { binary, animations: clips, onlyVisible: false }));
 }
 
 // Seçili cilt dokusu (view.matSkin.map) dosyada olmadığı için, doku rengi gövde köşe renklerine çarpılarak yazılır.
@@ -56,14 +56,17 @@ function bakeSkinTexture(view, src, geo) {
 }
 
 // Android'de köprü (MainActivity) ile İndirilenler'e, tarayıcıda normal indirme ile kaydeder.
-export async function saveGLB(buffer, name) {
+async function saveBytes(bytes, name, mime) {
   if (window.AndroidBridge) {
-    const b = new Uint8Array(buffer); let s = '';
+    const b = new Uint8Array(bytes); let s = '';
     for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
-    return window.AndroidBridge.saveFile(name, 'model/gltf-binary', btoa(s));
+    return window.AndroidBridge.saveFile(name, mime, btoa(s));
   }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([buffer], { type: 'model/gltf-binary' }));
+  a.href = URL.createObjectURL(new Blob([bytes], { type: mime }));
   a.download = name; document.body.appendChild(a); a.click(); a.remove();
   return 'Kaydedildi: ' + name;
 }
+export const saveGLB = (buffer, name) => saveBytes(buffer, name, 'model/gltf-binary');
+// .gltf: tek dosya (doku ve veri base64 olarak içine gömülü)
+export const saveGLTF = (json, name) => saveBytes(new TextEncoder().encode(JSON.stringify(json)), name, 'model/gltf+json');

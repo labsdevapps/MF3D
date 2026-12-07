@@ -2,7 +2,7 @@ import { parseWish, applyWish } from './wish.js';
 import { loadData, Body, ageFromYears } from './morph.js';
 import { View } from './view.js';
 import { CATEGORIES, CLIPS } from './anim.js';
-import { buildGLB, saveGLB } from './export.js';
+import { buildGLB, saveGLB, saveGLTF } from './export.js';
 import { EYE_COLORS } from './eye.js';
 
 const $ = s => document.querySelector(s);
@@ -185,16 +185,19 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
       }
     }
     const toast = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => e.hidden = true, Math.max(3500, t.length * 70)); };
-    $('#export').onclick = async () => {
-      const btn = $('#export'); btn.disabled = true;
+    const doExport = async fmt => {
+      const btns = [$('#export'), $('#exportGltf')]; btns.forEach(x => x.disabled = true);
       try {
         const minor = body.years() < 18, ids = CLIPS.filter(c => chosen.has(c.id) && !(c.adult && minor)).map(c => c.id);
         if (minor && CLIPS.some(c => chosen.has(c.id) && c.adult)) toast('18 yaş altı karakterde yetişkin hareketleri dışa aktarılmaz.');
-        const buf = await buildGLB(view, ids);
-        const name = `${Math.round(body.years())}yas_${body.p.gender < 0.5 ? 'kadin' : 'erkek'}.glb`;
-        toast(await saveGLB(buf, name) + (ids.length ? ` (${ids.length} hareket)` : ' (hareketsiz)'));
-      } catch (e) { err(e); } finally { btn.disabled = false; }
+        const name = `${Math.round(body.years())}yas_${body.p.gender < 0.5 ? 'kadin' : 'erkek'}.${fmt}`;
+        const out = await buildGLB(view, ids, fmt === 'glb');
+        const msg = await (fmt === 'glb' ? saveGLB(out, name) : saveGLTF(out, name));
+        toast(msg + (ids.length ? ` (${ids.length} hareket)` : ' (hareketsiz)'));
+      } catch (e) { err(e); } finally { btns.forEach(x => x.disabled = false); }
     };
+    $('#export').onclick = () => doExport('glb');
+    $('#exportGltf').onclick = () => doExport('gltf');
     /* panel yüksekliği ve sekmeler: js/ui.js */
     addEventListener('resize', syncInset);
     // ---- Yazıyla karakter: hazır metin -> Claude/ChatGPT/Gemini -> JSON cevap -> uygulama ----
