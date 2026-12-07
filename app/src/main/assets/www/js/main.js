@@ -1,4 +1,3 @@
-import { analyzePhoto } from './photo.js';
 import { parseWish, applyWish } from './wish.js';
 import { loadData, Body, ageFromYears } from './morph.js';
 import { View } from './view.js';
@@ -466,14 +465,6 @@ const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || 
     const AI_URL = { claude: 'https://claude.ai/new', chatgpt: 'https://chatgpt.com/', gemini: 'https://gemini.google.com/app' };
     const copyTxt = async t => { try { if (bridge && bridge.copyText) return !!bridge.copyText(t); await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } };
     const pasteTxt = async () => { try { if (bridge && bridge.pasteText) return String(bridge.pasteText() || ''); return await navigator.clipboard.readText(); } catch (e) { return ''; } };
-    $('#photoBtn').onclick = () => $('#photoIn').click();
-$('#photoIn').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  const st = $('#photoStatus'); st.textContent = 'Fotoğraf analiz ediliyor...';
-  try { const r = await analyzePhoto(f); await applyChar(r, {}); st.textContent = 'Yüz oranları, göz ve saç rengi fotoğraftan alındı. Yaş, cinsiyet ve kıyafeti kaydırıcılardan ayarlayın.'; }
-  catch (err) { st.textContent = 'Analiz başarısız: ' + err.message; }
-  e.target.value = '';
-};
 $('#applyChar').onclick = async () => {
       const btn = $('#applyChar'), text = $('#wish').value.trim();
       if (!text) { toast('Önce istediğin karakteri yaz'); return; }

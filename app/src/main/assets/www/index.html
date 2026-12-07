@@ -38,7 +38,6 @@ textarea{width:100%;margin:6px 0;padding:10px;border-radius:8px;border:1px solid
 #applyChar{width:100%;margin:6px 0 4px;padding:12px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:15px}
 #applyChar:disabled,#randomChar:disabled{opacity:.6}
 #randomChar{width:100%;margin:0 0 8px;padding:12px;border:1px solid #4f8cff;border-radius:10px;background:#303b4b;color:#eaf1ff;font-size:15px}
-#photoBtn{width:100%;margin:6px 0 6px;padding:12px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:15px}
 .seg{display:flex;gap:4px;margin:0 0 6px;padding:3px;background:#1c2128;border:1px solid #3a424d;border-radius:12px}
 .seg button{flex:1;padding:7px 0;border:0;border-radius:9px;background:none;color:var(--mut);font-size:13px;transition:background .15s,color .15s}
 .seg button.on{background:var(--acc);color:#fff;box-shadow:0 1px 6px #0006}
@@ -87,10 +86,7 @@ select.chipped{display:none}
     <textarea id="wish" rows="3" placeholder="Örn: 35 yaşında, kilolu, mavi gözlü, kıvırcık saçlı bir kadın. Siyah takım elbise giysin."></textarea>
     <div class="hint">Yaş, cinsiyet, kilo, boy, göz ve saç rengi, saç modeli, yüz özellikleri ve giysiyi yazabilirsin. Yazmadıkların rastgele seçilir.</div>
     <button id="applyChar">✨ Yazdığımdan karakteri oluştur</button>
-    <button type="button" id="photoBtn">📷 Fotoğraftan yüz oranı al</button>
-    <input type="file" id="photoIn" accept="image/*" hidden>
     <div class="seg" id="sexRow"><button type="button" data-k="kiz">♀ Kadın</button><button type="button" data-k="erkek">♂ Erkek</button></div>
-    <div class="hint" id="photoStatus">Önce cinsiyeti seç, sonra fotoğrafı yükle.</div>
     <button id="randomChar">✦ Güzel rastgele karakter oluştur</button>
     <label>Yaş <span id="yearsOut"></span></label><input id="age" type="range" min="1" max="90" value="30">
     <label>Cinsiyet <span>kadın ↔ erkek</span></label><input id="gender" type="range" min="0" max="100" value="50">
@@ -131,7 +127,6 @@ select.chipped{display:none}
 </div>
 <div id="cam"><button type="button" id="faceFocus" aria-label="Yüze odaklan" title="Yüze odaklan">◎</button><button type="button" id="camReset" aria-label="Kamerayı sıfırla" title="Kamerayı sıfırla">⟲</button></div>
 <div id="toast" hidden></div>
-<script src="lib/mediapipe/vision_iife.js"></script>
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/ui.js"></script>
 </body>
