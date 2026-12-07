@@ -450,6 +450,7 @@ def read_delete(path):
     return sorted(v for v in out if v < nBody)
 FEMALE_ONLY = ('toigo_halter_dress', 'toigo_shift_dress', 'toigo_dress_with_tiered', 'toigo_bodice_dress', 'toigo_keyhole', 'toigo_camisole', 'toigo_strapless', 'toigo_cut_out', 'aethelraed_flapper')
 def cloth_meta(name):
+    if name.startswith('uniform_hat'): return 'hat', 'unisex'
     if name.startswith('uniform_'): return 'suit', 'unisex'   # tools/make_uniforms.py ile üretilen mesleki üniformalar
     if 'shoes' in name: kind = 'shoes'
     elif 'fedora' in name: kind = 'hat'

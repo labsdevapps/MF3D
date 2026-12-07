@@ -12,6 +12,7 @@ const EMT = { kadin: 'elvs_emt_uniform_jacket_female', erkek: 'elvs_emt_uniform_
 const FIRE = { kadin: 'elvs_racing_fire_suit_female1', erkek: 'elvs_racing_fire_suit_male1' };
 const NUR = 'uniform_nurse', TCH = 'uniform_teacher', MEC = 'uniform_mechanic', CON = 'uniform_construction';
 const DOC = 'uniform_doctor', POL = 'uniform_police', CHF = 'uniform_chef', NOPANTS = { kadin: '', erkek: '' };
+const WAI = 'uniform_waiter', FAR = 'uniform_farmer', TRK = 'uniform_tracksuit';
 const COV = 'elvs_male_coveralls_1', TENNIS = 'punkduck_tennis_dress';
 const M1 = 'male_casualsuit01', M2 = 'male_casualsuit02', ME = 'male_elegantsuit01', MW = 'male_worksuit01';
 
@@ -19,15 +20,15 @@ const ROLES = [
   { name: 'Doktor',     icon: '🩺', age: [30, 55], kadin: DOC, erkek: DOC, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'] },
   { name: 'Hemşire',    icon: '💉', age: [23, 45], kadin: NUR, erkek: NUR, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'] },
   { name: 'Öğretmen',   icon: '📚', age: [26, 58], kadin: TCH, erkek: TCH, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'] },
-  { name: 'Aşçı',       icon: '🍳', age: [24, 55], kadin: CHF, erkek: CHF, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'] },
-  { name: 'Polis',      icon: '👮', age: [23, 45], kadin: POL, erkek: POL, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'], muscle: 62 },
+  { name: 'Aşçı',       icon: '🍳', age: [24, 55], hat: 'uniform_hat_chef', kadin: CHF, erkek: CHF, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'] },
+  { name: 'Polis',      icon: '👮', age: [23, 45], hat: 'uniform_hat_police', kadin: POL, erkek: POL, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'], muscle: 62 },
   { name: 'İtfaiyeci',  icon: '🚒', age: [23, 45], kadin: FIRE.kadin, erkek: FIRE.erkek, pants: { kadin: '', erkek: '' }, color: '', hazir: ['kadin', 'erkek'], muscle: 70 },
-  { name: 'Çiftçi',     icon: '🌾', age: [28, 65], kadin: F1, erkek: MW, color: GREEN, hazir: [] },
+  { name: 'Çiftçi',     icon: '🌾', age: [28, 65], kadin: FAR, erkek: FAR, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'] },
   { name: 'Tamirci',    icon: '🔧', age: [22, 58], kadin: MEC, erkek: COV, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'] },
   { name: 'İş insanı',  icon: '💼', age: [28, 60], kadin: FE, erkek: ME, color: '',    hazir: ['kadin', 'erkek'] },
-  { name: 'Sporcu',     icon: '🏃', age: [19, 34], kadin: TENNIS, erkek: M2, pants: { kadin: '' }, color: GRAY, colorBy: { kadin: '' }, hazir: ['kadin'], muscle: 78 },
-  { name: 'Garson',     icon: '🍽️', age: [20, 40], kadin: FE, erkek: ME, color: BLACK, hazir: [] },
-  { name: 'İnşaat işçisi', icon: '👷', age: [22, 55], kadin: CON, erkek: CON, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'], muscle: 68 }
+  { name: 'Sporcu',     icon: '🏃', age: [19, 34], kadin: TENNIS, erkek: TRK, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'], muscle: 78 },
+  { name: 'Garson',     icon: '🍽️', age: [20, 40], kadin: WAI, erkek: WAI, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'] },
+  { name: 'İnşaat işçisi', icon: '👷', age: [22, 55], hat: 'uniform_hat_hard', kadin: CON, erkek: CON, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'], muscle: 68 }
 ];
 
 // Küçük resim dosyaları: roles/<meslek>_<kadin|erkek>.jpg (örnek görünüm; her üretimde kişi değişir)
@@ -50,6 +51,7 @@ async function create(role, sex) {
     setValue('suitSel', role[sex], 'change');
     const pn = role.pants && role.pants[sex];
     if (pn !== undefined) { setValue('pantsSel', pn, 'change'); clickRow('pantsRow', ''); }
+    setValue('hatSel', role.hat || '', 'change'); if (role.hat) clickRow('hatRow', '');
     clickRow('suitRow', role.colorBy && role.colorBy[sex] !== undefined ? role.colorBy[sex] : role.color);
     // Genç karakterde gri saç olmasın
     if (age < 50 && $('#hairRow button.on')?.dataset.k === '#9a9893') {

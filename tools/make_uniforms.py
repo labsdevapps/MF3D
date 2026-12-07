@@ -54,8 +54,9 @@ for _ in range(3):
 
 def smooth(t): t = np.clip(t, 0, 1); return t * t * (3 - 2 * t)
 
-def outfit(name, off_fn, col_fn, palette, keep=None):
-    idx = [v for v in range(nB) if sel[v] and (keep is None or keep(v, *P[v], N[v]))]
+def outfit(name, off_fn, col_fn, palette, keep=None, mask=None):
+    S = sel if mask is None else mask
+    idx = [v for v in range(nB) if S[v] and (keep is None or keep(v, *P[v], N[v]))]
     new = {v: i for i, v in enumerate(idx)}
     fs = [f for f in faces if all(v in new for v in f)]
     folder = os.path.join(HERE, 'clothes', name); os.makedirs(folder, exist_ok=True)
@@ -67,7 +68,7 @@ def outfit(name, off_fn, col_fn, palette, keep=None):
     for v in idx:
         x, y, z = P[v]; nrm = N[v]
         off = off_fn(v, x, y, z, nrm)
-        o = nrm * off
+        o = nrm * off if np.isscalar(off) else np.asarray(off, dtype=float)
         objv.append(P[v] + o)
         rows.append('%d %d %d 1.000000 0.000000 0.000000 %.6f %.6f %.6f' % (v, v, v, o[0], o[1], o[2]))
         k = pidx[col_fn(v, x, y, z, nrm)]
@@ -97,21 +98,24 @@ def doc_off(v, x, y, z, n):
     if y > HEM: return 0.20 + 0.45 * smooth((-0.4 - y) / 3.3) if y < -0.4 else 0.20
     return 0.15
 def doc_col(v, x, y, z, n):
-    if y <= HEM: return 'trs'
+    if y <= HEM: return 'trs' if not (-4.35 < y < -4.2) else 'plk'
     if front(x, y, z, n):
         if y > 3.9 and abs(x) < 0.62 * (y - 3.9) / 1.7: return 'scrub'
-        if abs(x) < 0.07 and y <= 3.9: return 'plk'
+        if y <= 3.9 and abs(x) < 0.22:                                   # önlük önü açık: içte forma, belden aşağı pantolon
+            return 'scrub' if y > 1.2 else 'trs'
+        if y <= 3.9 and abs(abs(x) - 0.22) < 0.05: return 'plk'          # önlük kenarı
     return 'coat'
 
 # ---- polis: açık mavi gömlek, lacivert pantolon, siyah kemer, kravat, apolet ----
-POL = {'shirt': (104, 144, 198), 'navy': (24, 32, 58), 'belt': (14, 14, 18)}
+POL = {'shirt': (104, 144, 198), 'navy': (24, 32, 58), 'belt': (14, 14, 18), 'gold': (222, 184, 70)}
 def pol_off(v, x, y, z, n): return 0.14 if y > 1.3 else 0.17
 def pol_col(v, x, y, z, n):
     if 1.0 < y < 1.5: return 'belt'
     if y <= 1.0: return 'navy'
     if neck(x, y, z): return 'navy'
     if front(x, y, z, n) and abs(x) < 0.16 and 3.3 < y: return 'navy'
-    if y > 4.9 and 1.0 < abs(x) < 2.4 and n[1] > 0.4: return 'navy'
+    if y > 5.0 and 1.5 < abs(x) < 2.2 and n[1] > 0.7: return 'navy'                      # apolet (dar)
+    if front(x, y, z, n) and 0.7 < x < 1.15 and 3.1 < y < 3.6: return 'gold'            # rozet
     return 'shirt'
 
 # ---- aşçı: beyaz çift sıra düğmeli ceket, kırmızı boyun mendili, koyu pantolon ----
@@ -167,6 +171,73 @@ def con_col(v, x, y, z, n):
     if 1.2 < y < 1.6: return 'dark'
     return 'cov'
 
+# ---- garson: beyaz gömlek, siyah yelek, siyah papyon, siyah pantolon ----
+WAI = {'shirt': (244, 244, 246), 'vest': (26, 26, 30), 'trs': (30, 30, 36), 'bow': (14, 14, 16), 'btn': (170, 170, 176)}
+def wai_off(v, x, y, z, n):
+    if y > 1.3: return 0.13 if sleeve(v) else 0.17
+    return 0.16
+def wai_col(v, x, y, z, n):
+    if y <= 1.3: return 'trs'
+    if neck(x, y, z) and front(x, y, z, n): return 'bow'
+    if sleeve(v) or y > 5.0: return 'shirt'
+    if front(x, y, z, n) and y > 3.0 and abs(x) < 0.75 * (y - 3.0) / 2.0: return 'shirt'   # yelek V açıklığı
+    return 'vest'
+
+# ---- çiftçi: kareli gömlek + kot salopet ----
+FAR = {'den': (52, 92, 150), 'dden': (36, 68, 116), 'red': (190, 60, 52), 'red2': (150, 38, 34), 'btn': (214, 190, 90)}
+def far_off(v, x, y, z, n):
+    if y <= 1.3: return 0.18
+    return 0.16 if sleeve(v) else 0.2
+def far_col(v, x, y, z, n):
+    if y <= 1.3: return 'dden' if (-4.45 < y < -4.25) else 'den'                        # pantolon (dizde dikiş izi)
+    bib = abs(x) < 1.1 and y < 3.9 and front(x, y, z, n)
+    strap = 0.5 < abs(x) < 1.0 and 3.8 <= y < 5.5 and not sleeve(v) and (n[2] > 0.2 or n[2] < -0.2)
+    if bib or strap:
+        if front(x, y, z, n) and abs(abs(x) - 0.8) < 0.1 and 3.55 < y < 3.8: return 'btn'  # düğme
+        return 'den'
+    if y < 1.3 + 0.35: return 'dden'
+    return 'red' if (int(np.floor(y * 2.2)) + int(np.floor((x + 10) * 2.2))) % 2 == 0 else 'red2'
+
+# ---- sporcu: eşofman takımı (lacivert, kırmızı şerit, beyaz fermuar) ----
+TRK = {'nav': (34, 48, 92), 'red': (196, 44, 48), 'wht': (232, 232, 236), 'dark': (22, 32, 66)}
+def trk_off(v, x, y, z, n): return 0.16 if y > 1.3 else 0.18
+def trk_col(v, x, y, z, n):
+    if neck(x, y, z): return 'dark'
+    if front(x, y, z, n) and abs(x) < 0.06 and y > 1.0: return 'wht'                    # fermuar
+    if 1.2 < y < 1.5: return 'dark'
+    if y <= 1.2 and abs(abs(x) - 1.45) < 0.12 and abs(z) < 1.4 and -6.8 < y: return 'red'   # paça yan şeridi
+    if y > 1.3 and sleeve(v) and abs(abs(x) - 0) >= 0 and (n[1] > 0.55) and y > 3.9: return 'red'   # kol üstü şerit
+    if y < -6.8 or bone[v].startswith('lowerarm') and y < 3.0: return 'dark'
+    return 'nav'
+
+# ---- şapkalar: kafa köşelerinden (saç çizgisi üstü) ----
+HEADTOP = np.array([bone[v] == 'head' and P[v, 1] > 7.55 and not (abs(P[v, 0]) > 0.8 and P[v, 1] < 7.8) for v in range(nB)])
+UP = np.array([0, 1.0, 0])
+def hat_off_dome(th, front_visor=0.0):
+    def f(v, x, y, z, n):
+        o = n * th
+        if front_visor and n[2] > 0.5 and y < 7.85 and z > 0.6:
+            o = o + np.array([0, -0.12, front_visor])
+        return o
+    return f
+# polis kepi: lacivert, siyah siperlik, siyah bant, altın rozet
+CAPP = {'navy': (24, 32, 58), 'blk': (12, 12, 14), 'gold': (222, 184, 70)}
+def cap_col(v, x, y, z, n):
+    if y < 7.78: return 'blk'
+    if front(x, y, z, n) and abs(x) < 0.28 and 7.8 < y < 8.15: return 'gold'
+    return 'navy'
+# inşaat kaskı: sarı
+HRD = {'yel': (245, 200, 20), 'dy': (205, 160, 10)}
+def hrd_col(v, x, y, z, n): return 'dy' if abs(x) < 0.06 and y > 7.9 else 'yel'
+# aşçı şapkası: beyaz, yukarı kabaran
+CHP = {'wht': (248, 248, 248), 'gry': (214, 214, 218)}
+def chat_off(v, x, y, z, n):
+    h = smooth((y - 7.55) / 0.9)
+    r = max(np.hypot(x, z - 0.2), 0.35)
+    radial = np.array([x, 0, z - 0.2]) / r * (0.85 * h)
+    return n * 0.22 + UP * (1.9 * h) + radial
+def chat_col(v, x, y, z, n): return 'gry' if y < 7.7 else 'wht'
+
 res = {}
 res['doctor'] = outfit('uniform_doctor', doc_off, doc_col, DOC)
 res['police'] = outfit('uniform_police', pol_off, pol_col, POL)
@@ -175,12 +246,19 @@ res['nurse'] = outfit('uniform_nurse', nur_off, nur_col, NUR, nur_keep)
 res['teacher'] = outfit('uniform_teacher', tch_off, tch_col, TCH)
 res['mechanic'] = outfit('uniform_mechanic', mec_off, mec_col, MEC)
 res['construction'] = outfit('uniform_construction', mec_off, con_col, CON)
+res['waiter'] = outfit('uniform_waiter', wai_off, wai_col, WAI)
+res['farmer'] = outfit('uniform_farmer', far_off, far_col, FAR)
+res['tracksuit'] = outfit('uniform_tracksuit', trk_off, trk_col, TRK)
+res['hat_police'] = outfit('uniform_hat_police', hat_off_dome(0.3, 0.7), cap_col, CAPP, mask=HEADTOP)
+res['hat_hard'] = outfit('uniform_hat_hard', hat_off_dome(0.34, 0.45), hrd_col, HRD, mask=HEADTOP)
+res['hat_chef'] = outfit('uniform_hat_chef', chat_off, chat_col, CHP, mask=HEADTOP)
 
 # önizleme (ön ve yan, düz gölgeli)
 if len(sys.argv) > 2:
     from PIL import ImageDraw
     for key, (idx, fs, pos, cols) in res.items():
         new = {v: i for i, v in enumerate(idx)}
+        hat = key.startswith('hat'); SC = 150 if hat else 36; YO = 7.2 if hat else 0
         W = 420; im = Image.new('RGB', (W * 2, 700), (60, 66, 76)); d = ImageDraw.Draw(im)
         for view in (0, 1):
             ox = view * W + W // 2
@@ -192,7 +270,7 @@ if len(sys.argv) > 2:
                 if nn @ axis < 0: nn = -nn
                 depth = (q @ axis).mean()
                 c = cols[[new[v] for v in f]].mean(0) * (0.55 + 0.45 * abs(nn @ axis))
-                pts = [((ox + (p[0] if view == 0 else -p[2]) * 36), 650 - (p[1] + 8.5) * 36) for p in q]
+                pts = [((ox + (p[0] if view == 0 else -p[2]) * SC), (650 if not hat else 520) - (p[1] + 8.5 - YO - (8.5 if hat else 0)) * SC) for p in q]
                 polys.append((depth, pts, tuple(int(max(0, min(255, k))) for k in c)))
             for depth, pts, c in sorted(polys, key=lambda t: t[0]): d.polygon(pts, fill=c)
         im.save('/tmp/prev_%s.png' % key)

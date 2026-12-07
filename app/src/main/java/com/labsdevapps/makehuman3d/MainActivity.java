@@ -53,7 +53,13 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    public void onBackPressed() { finish(); }
+    public void onBackPressed() {
+        // Menü açıksa geri tuşu önce menüyü kapatır; kapalıysa uygulamadan çıkar
+        web.evaluateJavascript("(function(){var b=document.getElementById('menuBtn');if(b&&b.getAttribute('aria-expanded')==='true'){document.getElementById('menuClose').click();return 'k';}return 'c';})()",
+            new android.webkit.ValueCallback<String>() {
+                @Override public void onReceiveValue(String r) { if (r == null || !r.contains("k")) finish(); }
+            });
+    }
 
     /** Sayfadan gelen dosyayı İndirilenler klasörüne yazar (yalnızca uygulamanın kendi sayfası erişir). */
     private class Bridge {
