@@ -376,6 +376,66 @@ def tablet():
     return emit('acc_tablet', slab(c, 1.7, 2.4, 0.10, 'body', 'screen', ishand | isfore), {'body': (196, 198, 204), 'screen': (36, 74, 130)})
 res['tablet'] = tablet()
 
+
+# ====== tur 2 ======
+def mask_piece():
+    m = Mesh()
+    my = chin + 0.9
+    zf = mx(Z[H[np.abs(Y[H] - my) < 0.3]], zEye * 0.8)
+    m.add(ellipsoid((0, my, zf + 0.05), (0.8, 0.42, 0.10), nu=16, nv=8), 'paper', mode='deform', mask=ishead)
+    return emit('acc_mask', m, {'paper': (236, 242, 246)})
+res['mask'] = mask_piece()
+
+def headphones():
+    m = Mesh()
+    ym = (lobeY + earTop) / 2
+    rx = hx + 0.12; ry = top - ym + 0.12
+    path = [(rx * np.cos(np.pi * i / 16), ym + ry * np.sin(np.pi * i / 16), earZ) for i in range(17)]
+    m.add(tube(spline(path, 4), 0.09, n=6), 'band', mode='deform', mask=ishead)
+    for s in (-1, 1):
+        xs = head_x(ym, earZ, 0.35, 0.6) + 0.1
+        m.add(ellipsoid((s * xs, ym, earZ), (0.13, 0.22, 0.2), nu=12, nv=8), 'cup', mode='deform', mask=ishead)
+    return emit('acc_headphones', m, {'band': (34, 34, 40), 'cup': (52, 52, 60)})
+res['headphones'] = headphones()
+
+def scarf():
+    m = Mesh(); y0 = nbase + 0.45; K = 40; path, hints = [], []
+    for i in range(K):
+        t = 2 * np.pi * i / K
+        r = surf_r(y0, t) + 0.1
+        path.append((r * np.sin(t), y0, ncz + r * np.cos(t))); hints.append((np.sin(t), 0.0, np.cos(t)))
+    m.add(tube(path, 0.14, closed=True, n=8, hints=hints), 'wool', mode='deform', mask=isneck | istorso)
+    fx, fz = path[0][0], path[0][2]
+    tail = [(fx, y0 - 0.1, fz + 0.1), (fx + 0.05, y0 - 0.8, fz + 0.18), (fx + 0.08, y0 - 1.6, fz + 0.2)]
+    m.add(band(spline(tail, 4), 0.42, 0.08), 'wool', mode='deform', mask=isneck | istorso)
+    return emit('acc_scarf', m, {'wool': (182, 60, 60)})
+res['scarf'] = scarf()
+
+def bracelet():
+    m = Mesh()
+    wi = side_pts(iswrist, 1); fi = side_pts(isfore, 1)
+    if wi.size == 0: wi = fi
+    wc = P[wi].mean(0); fc = P[fi].mean(0)
+    axis = wc - fc; axis /= np.linalg.norm(axis)
+    up = np.array([0, 1.0, 0]); u = up - axis * (up @ axis); u /= np.linalg.norm(u)
+    v = np.cross(axis, u)
+    d = P[wi] - wc; d = d - np.outer(d @ axis, axis)
+    ra = float(np.abs(d @ u).max()) + 0.09; rb = float(np.abs(d @ v).max()) + 0.09
+    m.add(ring(wc, axis, ra, rb, 0.22, up=u), 'gold', mode='deform', mask=isfore)
+    return emit('acc_bracelet', m, {'gold': (222, 176, 62)})
+res['bracelet'] = bracelet()
+
+def book():
+    hc = hand_pt(-1); c = hc + np.array([0, -0.6, 0.25])
+    return emit('acc_book', slab(c, 0.9, 1.25, 0.22, 'cover', 'page', ishand | isfore), {'cover': (150, 40, 40), 'page': (245, 240, 225)})
+res['book'] = book()
+
+def cup():
+    m = Mesh(); hc = hand_pt(1); c = hc + np.array([0, -0.5, 0.3])
+    m.add(tube([c + (0, -0.45, 0), c + (0, 0.45, 0)], 0.32, n=12), 'cup', mode='rigid', mask=ishand | isfore)
+    return emit('acc_cup', m, {'cup': (240, 240, 236)})
+res['cup'] = cup()
+
 # ---- önizleme: ön, yan ve kafa yakını ----
 if PREV:
     from PIL import ImageDraw

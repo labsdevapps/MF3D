@@ -451,6 +451,12 @@ def read_delete(path):
 FEMALE_ONLY = ('toigo_halter_dress', 'toigo_shift_dress', 'toigo_dress_with_tiered', 'toigo_bodice_dress', 'toigo_keyhole', 'toigo_camisole', 'toigo_strapless', 'toigo_cut_out', 'aethelraed_flapper')
 # aksesuarlar (tools/make_acc.py): ad -> (tür, cinsiyet, yaş grupları, Türkçe ad). Yaş: b bebek 0-3, c çocuk 4-12, a yetişkin 13+
 ACC_META = {
+    'acc_mask': ('acc_face', 'unisex', 'ca', 'Maske'),
+    'acc_headphones': ('acc_ear', 'unisex', 'ca', 'Kulaklık'),
+    'acc_scarf': ('acc_neck', 'unisex', 'ca', 'Eşarp'),
+    'acc_bracelet': ('acc_hand', 'female', 'ca', 'Bilezik'),
+    'acc_book': ('acc_held', 'unisex', 'ca', 'Kitap'),
+    'acc_cup': ('acc_held', 'unisex', 'ca', 'Bardak'),
     'acc_sunglasses': ('acc_face', 'unisex', 'ca', 'Güneş gözlüğü'),
     'acc_glasses': ('acc_face', 'unisex', 'ca', 'Numaralı gözlük'),
     'acc_earring': ('acc_ear', 'female', 'a', 'Küpe'),
