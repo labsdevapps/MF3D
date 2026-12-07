@@ -54,10 +54,10 @@ for _ in range(3):
 
 def smooth(t): t = np.clip(t, 0, 1); return t * t * (3 - 2 * t)
 
-def outfit(name, off_fn, col_fn, palette):
-    idx = [v for v in range(nB) if sel[v]]
+def outfit(name, off_fn, col_fn, palette, keep=None):
+    idx = [v for v in range(nB) if sel[v] and (keep is None or keep(v, *P[v], N[v]))]
     new = {v: i for i, v in enumerate(idx)}
-    fs = [f for f in faces if all(sel[v] for v in f)]
+    fs = [f for f in faces if all(v in new for v in f)]
     folder = os.path.join(HERE, 'clothes', name); os.makedirs(folder, exist_ok=True)
     pal = list(palette.values()); pidx = {k: i for i, k in enumerate(palette)}
     img = Image.new('RGB', (8, 8), (128, 128, 128))
@@ -125,10 +125,56 @@ def chf_col(v, x, y, z, n):
     if front(x, y, z, n) and 0.1 < y < 5.2 and abs(abs(x) - 0.5) < 0.1 and (y % 0.9) < 0.3: return 'btn'
     return 'jkt'
 
+# ---- hemşire: kısa kollu V yakalı forma (yeşil-mavi) + bol pantolon ----
+NUR = {'top': (84, 182, 172), 'trs': (70, 160, 152), 'trim': (230, 240, 240)}
+def nur_keep(v, x, y, z, n):
+    if (bone[v].startswith('upperarm') or bone[v].startswith('lowerarm')) and y < 4.3: return False   # kısa kol
+    if front(x, y, z, n) and y > 4.3 and abs(x) < 0.6 * (y - 4.3) / 1.2: return False                  # V yaka (cilt görünür)
+    return True
+def nur_off(v, x, y, z, n): return 0.14 if y > 1.0 else 0.19
+def nur_col(v, x, y, z, n):
+    if y <= 1.0: return 'trs'
+    if neck(x, y, z) and front(x, y, z, n): return 'trim'
+    return 'top'
+
+# ---- öğretmen: gri-mavi blazer, beyaz bluz, koyu pantolon ----
+TCH = {'blz': (88, 100, 124), 'blouse': (236, 236, 238), 'trs': (58, 58, 66)}
+def tch_off(v, x, y, z, n): return 0.20 if y > -0.1 else 0.16
+def tch_col(v, x, y, z, n):
+    if y <= -0.1: return 'trs'
+    if front(x, y, z, n) and y > 3.2 and abs(x) < 0.5 * (y - 3.2) / 2.2: return 'blouse'
+    return 'blz'
+
+# ---- tamirci: mavi tulum (kadın ve erkek) ----
+MEC = {'cov': (46, 92, 150), 'dark': (30, 62, 112), 'zip': (200, 200, 205)}
+def mec_off(v, x, y, z, n): return 0.20
+def mec_col(v, x, y, z, n):
+    if neck(x, y, z): return 'dark'
+    if front(x, y, z, n) and abs(x) < 0.06 and y > 0.0: return 'zip'
+    if 1.2 < y < 1.6: return 'dark'
+    if bone[v].startswith('lowerarm') and y < 3.0: return 'dark'
+    if y < -6.8: return 'dark'
+    return 'cov'
+
+# ---- inşaat işçisi: turuncu tulum, gri yansıtıcı şeritler ----
+CON = {'cov': (232, 112, 22), 'refl': (196, 198, 204), 'dark': (170, 78, 14)}
+def con_col(v, x, y, z, n):
+    if neck(x, y, z): return 'dark'
+    if front(x, y, z, n) and y > 1.3 and 0.45 < abs(x) < 0.85: return 'refl'          # askı şeritleri
+    if 2.3 < y < 2.7 and abs(x) < 1.9 and not sleeve(v): return 'refl'                   # göğüs bandı
+    if bone[v].startswith('lowerarm') and 3.1 < y < 3.45: return 'refl'                  # kol bandı
+    if -4.5 < y < -4.1: return 'refl'                                                    # bacak bandı
+    if 1.2 < y < 1.6: return 'dark'
+    return 'cov'
+
 res = {}
 res['doctor'] = outfit('uniform_doctor', doc_off, doc_col, DOC)
 res['police'] = outfit('uniform_police', pol_off, pol_col, POL)
 res['chef'] = outfit('uniform_chef', chf_off, chf_col, CHF)
+res['nurse'] = outfit('uniform_nurse', nur_off, nur_col, NUR, nur_keep)
+res['teacher'] = outfit('uniform_teacher', tch_off, tch_col, TCH)
+res['mechanic'] = outfit('uniform_mechanic', mec_off, mec_col, MEC)
+res['construction'] = outfit('uniform_construction', mec_off, con_col, CON)
 
 # önizleme (ön ve yan, düz gölgeli)
 if len(sys.argv) > 2:
