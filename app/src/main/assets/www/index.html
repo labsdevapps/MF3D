@@ -28,6 +28,8 @@ select{width:100%;margin:4px 0;padding:10px;border-radius:8px;border:1px solid #
 .sw{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 2px}
 .sw button{width:36px;height:36px;border-radius:50%;border:2px solid #3a424d;padding:0}
 .sw button.on{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
+#accAll{width:100%;margin:10px 0 2px;padding:10px;border:1px solid #3a424d;background:none;color:var(--fg);border-radius:10px;font-size:13px}
+.chips button.soon{opacity:.55}
 #faceReset{width:100%;margin:10px 0 2px;padding:10px;border:1px solid #3a424d;background:none;color:var(--fg);border-radius:10px;font-size:13px}
 #export{width:100%;margin:10px 0 4px;padding:12px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:15px}
 #export:disabled,#exportGltf:disabled{opacity:.6}
@@ -187,7 +189,11 @@ span.thumb{display:grid;place-items:center;font-size:24px}
 
   <section class="pane" data-pane="acc">
     <h4>Aksesuar</h4>
-    <div class="hint">Yakında.</div>
+    <div class="hint" id="accHint"></div>
+    <div class="chips" id="accTypes"></div>
+    <div class="chips" id="accItems"></div>
+    <div class="hint" id="accNote"></div>
+    <button type="button" id="accAll">Hepsini göster</button>
   </section>
 
   <section class="pane" data-pane="x1"><h4>···</h4><div class="hint">Boş.</div></section>

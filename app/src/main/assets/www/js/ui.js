@@ -149,3 +149,50 @@ $('#animNone').onclick = () => setAll(false);
 
 // ---- kamera düğmesi ----
 $('#camReset').onclick = () => { if (window.mh && window.mh.view) window.mh.view.fit(); buzz(); };
+
+// ---- aksesuar sekmesi: tür çipleri, yaş ve cinsiyete göre süzme ----
+// Cinsiyet: f kadın, m erkek, u unisex. Yaş grubu: b bebek 0-3, c çocuk 4-12, a yetişkin 13+
+const ACC_TYPES = [['face', 'Yüz'], ['ear', 'Kulak'], ['neck', 'Boyun'], ['hand', 'El'], ['other', 'Diğer']];
+const ACC = {
+  face: [['Güneş gözlüğü', 'u', 'ca'], ['Numaralı gözlük', 'u', 'ca'], ['Maske', 'u', 'ca']],
+  ear: [['Küpe', 'f', 'a'], ['Kulaklık', 'u', 'ca']],
+  neck: [['Kolye', 'f', 'a'], ['Eşarp', 'u', 'ca'], ['Kravat', 'm', 'a'], ['Papyon', 'm', 'ca'], ['Önlük', 'u', 'b']],
+  hand: [['Saat', 'u', 'a'], ['Bilezik', 'f', 'ca'], ['Yüzük', 'u', 'a'], ['Eldiven', 'u', 'ca']],
+  other: [['Çanta', 'f', 'a'], ['Sırt çantası', 'u', 'ca'], ['Kemer', 'u', 'a'], ['Emzik', 'u', 'b']]
+};
+const ACC_SEX = { f: 'kadın', m: 'erkek', u: 'unisex' };
+const ACC_AGE = { b: 'bebek', c: 'çocuk', a: 'yetişkin' };
+let accType = 'face', accAll = false;
+const accYears = () => parseInt($('#yearsOut').textContent, 10) || +$('#age').value;
+const accGroup = y => y <= 3 ? 'b' : y <= 12 ? 'c' : 'a';
+function accRender() {
+  const types = $('#accTypes'), items = $('#accItems'), note = $('#accNote');
+  if (!types) return;
+  const years = accYears(), g = accGroup(years), sx = +$('#gender').value < 50 ? 'f' : 'm';
+  types.textContent = ''; items.textContent = '';
+  for (const [k, n] of ACC_TYPES) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = n;
+    b.classList.toggle('on', k === accType);
+    b.onclick = () => { accType = k; accRender(); buzz(); };
+    types.append(b);
+  }
+  const none = document.createElement('button'); none.type = 'button'; none.textContent = 'Yok'; none.className = 'on';
+  items.append(none);
+  const list = ACC[accType].filter(([, s, a]) => accAll || ((s === 'u' || s === sx) && a.includes(g)));
+  for (const [name, s, a] of list) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'soon';
+    b.textContent = accAll ? name + ' (' + ACC_SEX[s] + ', ' + [...a].map(x => ACC_AGE[x]).join('/') + ')' : name;
+    b.onclick = () => { note.textContent = name + ' yakında eklenecek.'; buzz(); };
+    items.append(b);
+  }
+  $('#accHint').textContent = accAll ? 'Tüm aksesuarlar gösteriliyor.' : 'Seçili karaktere göre: ' + (sx === 'f' ? 'kadın' : 'erkek') + ', ' + years + ' yaş (' + ACC_AGE[g] + ').';
+  note.textContent = list.length ? 'Parçalar yakında. Şimdilik hepsi "Yakında".' : 'Bu yaş ve cinsiyet için bu türde parça yok.';
+  $('#accAll').textContent = accAll ? 'Süzmeyi aç' : 'Hepsini göster';
+}
+$('#accAll').onclick = () => { accAll = !accAll; accRender(); buzz(); };
+for (const t of ['input', 'change', 'click']) {
+  document.addEventListener(t, e => {
+    if (e.target.closest && e.target.closest('#age,#gender,#sexRow,#raceRow,#tabs')) requestAnimationFrame(accRender);
+  }, true);
+}
+accRender();
