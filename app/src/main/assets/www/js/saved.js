@@ -46,6 +46,29 @@ async function restore(s) {
   fire($('#age'), 'change');   // kamerayı yeni boya göre ayarla
 }
 
+// Ekrandaki karakterin tüm vücudunu kare küçük resim olarak çeker.
+// Kullanıcının kamerası değişmez; çizim alanı aynı anda eski haline döner.
+function snapshot() {
+  const view = window.mh && window.mh.view;
+  if (!view) return '';
+  try {
+    const cam = view.cam.clone();
+    const h = Math.max(view.top, 6), cy = -8.2 + h / 2;
+    const dist = (h * 0.55) / Math.tan(cam.fov * Math.PI / 360) + 1;
+    cam.clearViewOffset(); cam.aspect = 1;
+    cam.position.set(0, cy, dist); cam.lookAt(0, cy, 0); cam.updateProjectionMatrix();
+    view.r.setSize(256, 256, false);
+    view.r.render(view.scene, cam);
+    const out = document.createElement('canvas'); out.width = out.height = 160;
+    out.getContext('2d').drawImage(view.r.domElement, 0, 0, 160, 160);
+    return out.toDataURL('image/jpeg', 0.8);
+  } catch (e) {
+    return '';
+  } finally {
+    view.resize();
+  }
+}
+
 function render() {
   const box = $('#savedList'), list = load();
   box.textContent = '';
@@ -55,11 +78,21 @@ function render() {
     const open = document.createElement('button'); open.type = 'button'; open.className = 'savedOpen';
     const name = document.createElement('b'); name.textContent = item.name;
     const info = document.createElement('small'); info.textContent = item.info;
-    open.append(name, info);
+    const img = document.createElement(item.thumb ? 'img' : 'span'); img.className = 'thumb';
+    if (item.thumb) { img.src = item.thumb; img.alt = ''; } else img.textContent = '👤';
+    const text = document.createElement('span'); text.className = 'savedText';
+    text.append(name, info);
+    open.append(img, text);
     open.onclick = async () => {
       if (!ready()) return;
       $('#menuClose').click();
       await restore(item.state);
+      // Eski kayıtların resmi yoktu: ilk açılışta eklenir
+      if (!item.thumb) {
+        await new Promise(r => setTimeout(r, 600));   // ten dokusu yüklensin
+        const all = load(), found = all.find(x => x.id === item.id);
+        if (found) { found.thumb = snapshot(); if (store(all)) render(); }
+      }
       toast(item.name + ' yüklendi');
     };
     const del = document.createElement('button'); del.type = 'button'; del.className = 'savedDel';
@@ -84,7 +117,7 @@ $('#saveChar').onclick = () => {
   const no = list.reduce((m, x) => Math.max(m, x.no || 0), 0) + 1;
   const sex = +state.range.gender < 50 ? 'Kadın' : 'Erkek';
   const date = new Date().toLocaleDateString('tr-TR');
-  list.unshift({ id: Date.now(), no, name: 'Karakter ' + no, info: `${sex} · ${state.range.age} yaş · ${date}`, state });
+  list.unshift({ id: Date.now(), no, name: 'Karakter ' + no, info: `${sex} · ${state.range.age} yaş · ${date}`, state, thumb: snapshot() });
   if (!store(list)) { toast('Kaydedilemedi'); return; }
   render();
   toast('Karakter ' + no + ' kaydedildi');

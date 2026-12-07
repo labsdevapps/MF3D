@@ -109,8 +109,11 @@ select.chipped{display:none}
 #menuTabs button{flex:1;padding:8px 0;border:0;border-radius:9px;background:none;color:var(--mut);font-size:13px}
 #menuTabs button.on{background:var(--acc);color:#fff}
 .saved{display:flex;gap:6px;margin:0 0 8px}
-.savedOpen{flex:1;display:flex;flex-direction:column;gap:2px;text-align:left;padding:10px 12px;border:1px solid #3a424d;border-radius:12px;background:#1c2128;color:var(--fg);font-size:14px}
+.savedOpen{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;padding:6px 10px 6px 6px;border:1px solid #3a424d;border-radius:12px;background:#1c2128;color:var(--fg);font-size:14px}
 .savedOpen:active{border-color:var(--acc)}
+.thumb{flex:none;width:60px;height:60px;border-radius:9px;object-fit:cover;background:#262c35}
+span.thumb{display:grid;place-items:center;font-size:24px}
+.savedText{display:flex;flex-direction:column;gap:2px;min-width:0}
 .savedOpen small{color:var(--mut);font-size:12px}
 .savedDel{min-width:44px;border:1px solid #3a424d;border-radius:12px;background:none;color:var(--mut);font-size:14px}
 .savedDel.sure{background:#a22;border-color:#a22;color:#fff}
