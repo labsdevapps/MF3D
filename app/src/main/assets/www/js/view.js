@@ -476,33 +476,122 @@ export class View {
     const push = Math.min(0.7, Math.max(0, need) + 0.06);
     for (let i = 0; i < s.nV; i++) { const o = (base + i) * 3; P[o] += hd[i * 4] * push; P[o + 1] += hd[i * 4 + 1] * push; P[o + 2] += hd[i * 4 + 2] * push; }
   }
-  // Giysi köşesi gövde yüzeyinin altında/çok yakınında kalırsa cilt giysiyi delip "yırtık" gibi görünür (yaklaştıkça artar,
-  // çünkü derinlik tamponu yakında daha hassastır). En yakın gövde köşesinin normali boyunca giysiyi dışarı iter.
-  clearBody(tp, P, base, nV, gap = 0.1, maxPush = 0.3) {
-    const nn = this.nnPrev; if (!nn) return;
-    const nB = this.d.nBody, cs = 0.5, grid = new Map();
+  // Vücut yüzeyini üçgen tabanlı uzamsal ızgaraya alır. En yakın köşe yerine
+  // en yakın üçgeni kullanmak, göğüs/kasık gibi eğimli bölgelerde yanlış normal seçimini önler.
+  buildBodyGrid(tp) {
+    const d = this.d, tris = d.tris, EP = d.expPos, nB = d.nBody, cell = 0.4;
+    const grid = new Map();
     const key = (x, y, z) => ((x + 512) * 1048576) + ((y + 512) * 1024) + (z + 512);
-    for (let i = 0; i < nB; i++) {
-      const kk = key(Math.floor(tp[i * 3] / cs), Math.floor(tp[i * 3 + 1] / cs), Math.floor(tp[i * 3 + 2] / cs));
-      const a = grid.get(kk); if (a) a.push(i); else grid.set(kk, [i]);
-    }
-    for (let i = 0; i < nV; i++) {
-      const o = (base + i) * 3, x = P[o], y = P[o + 1], z = P[o + 2];
-      const cx = Math.floor(x / cs), cy = Math.floor(y / cs), cz = Math.floor(z / cs);
-      let bi = -1, bd = 0.64;                                   // en fazla 0.8 birim (8 cm) uzaklıktaki köşe
-      for (let ax = -1; ax <= 1; ax++) for (let ay = -1; ay <= 1; ay++) for (let az = -1; az <= 1; az++) {
-        const a = grid.get(key(cx + ax, cy + ay, cz + az)); if (!a) continue;
-        for (const j of a) { const dx = x - tp[j * 3], dy = y - tp[j * 3 + 1], dz = z - tp[j * 3 + 2], d2 = dx * dx + dy * dy + dz * dz; if (d2 < bd) { bd = d2; bi = j; } }
+    for (let t = 0; t < tris.length; t += 3) {
+      const a = EP[tris[t]], b = EP[tris[t + 1]], c = EP[tris[t + 2]];
+      if (a >= nB || b >= nB || c >= nB) continue;
+      const x0 = Math.floor(Math.min(tp[a * 3], tp[b * 3], tp[c * 3]) / cell);
+      const x1 = Math.floor(Math.max(tp[a * 3], tp[b * 3], tp[c * 3]) / cell);
+      const y0 = Math.floor(Math.min(tp[a * 3 + 1], tp[b * 3 + 1], tp[c * 3 + 1]) / cell);
+      const y1 = Math.floor(Math.max(tp[a * 3 + 1], tp[b * 3 + 1], tp[c * 3 + 1]) / cell);
+      const z0 = Math.floor(Math.min(tp[a * 3 + 2], tp[b * 3 + 2], tp[c * 3 + 2]) / cell);
+      const z1 = Math.floor(Math.max(tp[a * 3 + 2], tp[b * 3 + 2], tp[c * 3 + 2]) / cell);
+      const id = t / 3;
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) {
+        const kk = key(x, y, z), bucket = grid.get(kk);
+        if (bucket) bucket.push(id); else grid.set(kk, [id]);
       }
-      if (bi < 0) continue;
-      const nx = nn[bi * 3], ny = nn[bi * 3 + 1], nz = nn[bi * 3 + 2], l = Math.hypot(nx, ny, nz) || 1;
-      const dd = ((x - tp[bi * 3]) * nx + (y - tp[bi * 3 + 1]) * ny + (z - tp[bi * 3 + 2]) * nz) / l;
-      if (dd < gap) { const m = Math.min(gap - dd, maxPush) / l; P[o] += nx * m; P[o + 1] += ny * m; P[o + 2] += nz * m; }
+    }
+    return { grid, cell, key, tris, EP, seen: new Int32Array(tris.length / 3), stamp: 0 };
+  }
+  // Kumaşı vücut yüzeyinden güvenli mesafeye taşır. Düzgün üçgen yüzeyi ve
+  // interpolasyonlu normal kullanılır; böylece tek bir uzak/yanlış köşe kumaşı saptırmaz.
+  clearBody(tp, P, base, nV, gap = 0.16, maxPush = 0.5, surface = null) {
+    const nn = this.nnPrev;
+    if (!nn) return;
+    const S = surface || this.buildBodyGrid(tp), { grid, cell, key, tris, EP, seen } = S;
+    const maxD2 = 0.9 * 0.9;
+    for (let i = 0; i < nV; i++) {
+      const o = (base + i) * 3, px = P[o], py = P[o + 1], pz = P[o + 2];
+      const cx = Math.floor(px / cell), cy = Math.floor(py / cell), cz = Math.floor(pz / cell);
+      let bestD2 = maxD2, ba = -1, bb = -1, bc = -1, bu = 0, bv = 0, bw = 0;
+      const stamp = ++S.stamp;
+      // 5x5x5 hücre: 0.8 birime kadar yakın vücut yüzeylerini kaçırmaz.
+      for (let ax = -2; ax <= 2; ax++) for (let ay = -2; ay <= 2; ay++) for (let az = -2; az <= 2; az++) {
+        const bucket = grid.get(key(cx + ax, cy + ay, cz + az));
+        if (!bucket) continue;
+        for (const id of bucket) {
+          if (seen[id] === stamp) continue;
+          seen[id] = stamp;
+          const t = id * 3, a = EP[tris[t]], b = EP[tris[t + 1]], c = EP[tris[t + 2]];
+          const ax0 = tp[a * 3], ay0 = tp[a * 3 + 1], az0 = tp[a * 3 + 2];
+          const bx0 = tp[b * 3], by0 = tp[b * 3 + 1], bz0 = tp[b * 3 + 2];
+          const cx0 = tp[c * 3], cy0 = tp[c * 3 + 1], cz0 = tp[c * 3 + 2];
+          const abx = bx0 - ax0, aby = by0 - ay0, abz = bz0 - az0;
+          const acx = cx0 - ax0, acy = cy0 - ay0, acz = cz0 - az0;
+          const apx = px - ax0, apy = py - ay0, apz = pz - az0;
+          const d1 = abx * apx + aby * apy + abz * apz;
+          const d2 = acx * apx + acy * apy + acz * apz;
+          let qx, qy, qz, u, v, w;
+          if (d1 <= 0 && d2 <= 0) {
+            qx = ax0; qy = ay0; qz = az0; u = 1; v = 0; w = 0;
+          } else {
+            const bpx = px - bx0, bpy = py - by0, bpz = pz - bz0;
+            const d3 = abx * bpx + aby * bpy + abz * bpz;
+            const d4 = acx * bpx + acy * bpy + acz * bpz;
+            if (d3 >= 0 && d4 <= d3) {
+              qx = bx0; qy = by0; qz = bz0; u = 0; v = 1; w = 0;
+            } else {
+              const vc = d1 * d4 - d3 * d2;
+              if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+                v = d1 / (d1 - d3); u = 1 - v; w = 0;
+                qx = ax0 + abx * v; qy = ay0 + aby * v; qz = az0 + abz * v;
+              } else {
+                const cpx = px - cx0, cpy = py - cy0, cpz = pz - cz0;
+                const d5 = abx * cpx + aby * cpy + abz * cpz;
+                const d6 = acx * cpx + acy * cpy + acz * cpz;
+                if (d6 >= 0 && d5 <= d6) {
+                  qx = cx0; qy = cy0; qz = cz0; u = 0; v = 0; w = 1;
+                } else {
+                  const vb = d5 * d2 - d1 * d6;
+                  if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+                    w = d2 / (d2 - d6); u = 1 - w; v = 0;
+                    qx = ax0 + acx * w; qy = ay0 + acy * w; qz = az0 + acz * w;
+                  } else {
+                    const va = d3 * d6 - d5 * d4;
+                    if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) {
+                      w = (d4 - d3) / ((d4 - d3) + (d5 - d6)); u = 0; v = 1 - w;
+                      qx = bx0 + (cx0 - bx0) * w; qy = by0 + (cy0 - by0) * w; qz = bz0 + (cz0 - bz0) * w;
+                    } else {
+                      const den = va + vb + vc;
+                      if (Math.abs(den) < 1e-12) continue;
+                      v = vb / den; w = vc / den; u = 1 - v - w;
+                      qx = ax0 * u + bx0 * v + cx0 * w;
+                      qy = ay0 * u + by0 * v + cy0 * w;
+                      qz = az0 * u + bz0 * v + cz0 * w;
+                    }
+                  }
+                }
+              }
+            }
+          }
+          const dx = px - qx, dy = py - qy, dz = pz - qz, dist2 = dx * dx + dy * dy + dz * dz;
+          if (dist2 < bestD2) { bestD2 = dist2; ba = a; bb = b; bc = c; bu = u; bv = v; bw = w; }
+        }
+      }
+      if (ba < 0) continue;
+      let nx = nn[ba * 3] * bu + nn[bb * 3] * bv + nn[bc * 3] * bw;
+      let ny = nn[ba * 3 + 1] * bu + nn[bb * 3 + 1] * bv + nn[bc * 3 + 1] * bw;
+      let nz = nn[ba * 3 + 2] * bu + nn[bb * 3 + 2] * bv + nn[bc * 3 + 2] * bw;
+      const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      const signed = (px - (tp[ba * 3] * bu + tp[bb * 3] * bv + tp[bc * 3] * bw)) * nx
+        + (py - (tp[ba * 3 + 1] * bu + tp[bb * 3 + 1] * bv + tp[bc * 3 + 1] * bw)) * ny
+        + (pz - (tp[ba * 3 + 2] * bu + tp[bb * 3 + 2] * bv + tp[bc * 3 + 2] * bw)) * nz;
+      if (signed < gap) {
+        const push = Math.min(gap - signed, maxPush);
+        P[o] += nx * push; P[o + 1] += ny * push; P[o + 2] += nz * push;
+      }
     }
   }
   fitCloth(tp) {
     const CL = this.d.clothes, P = this.geo.attributes.position.array, N = this.geo.attributes.normal.array;
     const S = [0, 1, 2].map(k => { const [a, b, den] = CL.scale[k]; return Math.abs(tp[a * 3 + k] - tp[b * 3 + k]) / den; });
+    const bodySurface = (this.selC.suit || this.selC.pants) ? this.buildBodyGrid(tp) : null;
     for (const k of ['suit', 'shoes', 'hat', 'pants', ...this.ACCK]) {
       const s = this.selC[k]; if (!s) continue;
       const base = this.slot[k];
@@ -511,7 +600,8 @@ export class View {
         for (let c = 0; c < 3; c++) P[o + c] = tp[CL.refs[r] * 3 + c] * CL.wts[r] + tp[CL.refs[r + 1] * 3 + c] * CL.wts[r + 1] + tp[CL.refs[r + 2] * 3 + c] * CL.wts[r + 2] + CL.offs[r + c] * S[c];
       }
       if (k === 'hat') this.pushHat(s, base);
-      else if (k === 'suit' || k === 'pants') this.clearBody(tp, P, base, s.nV);
+      else if (k === 'suit') this.clearBody(tp, P, base, s.nV, 0.16, 0.5, bodySurface);
+      else if (k === 'pants') this.clearBody(tp, P, base, s.nV, 0.18, 0.5, bodySurface);
       // normaller: giysinin kendi üçgenlerinden (gövde normalleri bu köşelerde yok). Üçgenler her yüzey için
       // ters yönlü bir çift olarak yazılmış; normal için yalnızca çiftin ilk üçgeni kullanılır.
       N.fill(0, base * 3, (base + s.nV) * 3);
