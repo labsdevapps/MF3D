@@ -131,6 +131,11 @@ span.thumb{display:grid;place-items:center;font-size:24px}
 .role button span{position:absolute;right:3px;bottom:1px;font-size:13px;text-shadow:0 1px 3px #000}
 .role button:active{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 </style>
+<style id="tabs-fix">
+#tabs{display:flex!important;flex-wrap:nowrap!important;gap:4px;overflow-x:auto;scrollbar-width:none}
+#tabs::-webkit-scrollbar{display:none}
+#tabs button{flex:1 1 0;min-width:0;white-space:nowrap;font-size:12px!important;padding:10px 2px!important}
+</style>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -139,7 +144,7 @@ span.thumb{display:grid;place-items:center;font-size:24px}
 <div id="panel">
   <div id="head">
     <button type="button" id="grip" aria-label="Paneli sürükle veya dokun"></button>
-    <nav id="tabs"><button type="button" data-t="char" class="on">Karakter</button><button type="button" data-t="face">Yüz &amp; Saç</button><button type="button" data-t="cloth">Kıyafet</button><button type="button" data-t="move">Hareket</button><button type="button" data-t="acc">Aksesuar</button><button type="button" data-t="x1">···</button><button type="button" data-t="x2">···</button><button type="button" data-t="x3">···</button></nav>
+    <nav id="tabs"><button type="button" data-t="char" class="on">Karakter</button><button type="button" data-t="face">Yüz &amp; Saç</button><button type="button" data-t="cloth">Kıyafet</button><button type="button" data-t="move">Hareket</button><button type="button" data-t="acc">Aksesuar</button></nav>
   </div>
 
   <section class="pane on" data-pane="char">
