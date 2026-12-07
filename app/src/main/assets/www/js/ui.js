@@ -244,3 +244,6 @@ window.mhAcc = {
   }
 };
 accRender();
+
+// ilk açılış: panel orta yükseklikte
+setH(midH());
