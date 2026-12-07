@@ -417,6 +417,24 @@ const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || 
       { gender: 100, ageMin: 39, ageMax: 49, muscle: 25, weight: 38, height: 100, face: { brow: -4, nosewidth: 3, mouthw: 4, chinw: 8, chinfwd: 7 } }
     ];
     const randomColor = list => randomPick(list);
+    // Kıyafet renkleri: giysi başına ayrı, doğal paletler ('original' = giysinin kendi dokusu).
+    // Canlı renkler (kırmızı, pembe, mavi, yeşil, sarı) iki parçada tekrar etmez; üç parça asla aynı renk olmaz.
+    const VIVID = ['red', 'pink', 'blue', 'green', 'yellow'];
+    const SUIT_PAL = ['original', 'original', 'black', 'gray', 'white', 'red', 'pink', 'blue', 'green', 'yellow', 'brown'];
+    const PANTS_PAL = ['original', 'original', 'black', 'gray', 'blue', 'brown', 'green', 'white'];
+    const SHOES_PAL = ['original', 'black', 'black', 'brown', 'brown', 'gray', 'white'];
+    function randomOutfitColors() {
+      let s, p, h;
+      for (let i = 0; i < 30; i++) {
+        s = randomPick(SUIT_PAL); p = randomPick(PANTS_PAL); h = randomPick(SHOES_PAL);
+        const cs = [s, p, h].filter(c => c !== 'original'), vv = cs.filter(c => VIVID.includes(c));
+        const dupVivid = new Set(vv).size < vv.length;
+        const allSame = cs.length === 3 && new Set(cs).size === 1;
+        const twoSame = s !== 'original' && s === h && VIVID.includes(s);
+        if (!dupVivid && !allSame && !twoSame) break;
+      }
+      return { suit: s, pants: p, shoes: h };
+    }
     $('#randomChar').onclick = async () => {
       const btn = $('#randomChar'); btn.disabled = true;
       try {
@@ -444,6 +462,7 @@ const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || 
           if (face[key] === undefined || Math.random() < 0.42) face[key] = randomInt(-spread, spread);
         }
         const hat = 'none';
+        const oc = randomOutfitColors();
         const o = {
           age: randomInt(base.ageMin, base.ageMax), gender: genderValue,
           weight: vary(base.weight, 10, 30, 68), muscle: vary(base.muscle, 13, 20, 88),
@@ -451,9 +470,9 @@ const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || 
           body: base.ageMin >= 18 && base.ageMax <= 60 && base.muscle > 68 && Math.random() < 0.55 ? 'muscle' : 'standard',
           eye: randomColor(Object.keys(EYE_COLORS)), hair,
           hair_color: hairColor, brow_color: hairColor === 'red' ? 'brown' : hairColor,
-          face: faceVary(face), suit: clothing('suit'), suit_color: randomColor(['black', 'gray', 'red', 'pink', 'blue', 'green', 'brown']),
-          shoes: clothing('shoes'), shoes_color: randomColor(['black', 'gray', 'brown']),
-          pants: (clothing('pants') !== 'none' ? clothing('pants') : firstCloth('pants')), pants_color: randomColor(['black', 'gray', 'blue', 'brown', 'green']),
+          face: faceVary(face), suit: clothing('suit'), suit_color: oc.suit,
+          shoes: clothing('shoes'), shoes_color: oc.shoes,
+          pants: (clothing('pants') !== 'none' ? clothing('pants') : firstCloth('pants')), pants_color: oc.pants,
           hat, hat_color: randomColor(['black', 'gray', 'red', 'blue', 'brown'])
         };
         applyWish(o, window.__wish && window.__wish.ov, data);
