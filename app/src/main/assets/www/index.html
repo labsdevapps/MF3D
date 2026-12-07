@@ -90,6 +90,19 @@ select.chipped{display:none}
 #animEmpty{color:var(--mut);font-size:13px;padding:14px 4px;text-align:center}
 .cb{display:flex;flex-direction:column;align-items:center;gap:2px}
 .cb span{font-size:10px;color:var(--fg);text-shadow:0 1px 3px #000,0 0 6px #000}
+/* --- Yan menü --- */
+#menuBtn{position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top));width:44px;height:44px;border-radius:12px;border:1px solid #3a424d;background:#262c35cc;color:var(--fg);padding:0;display:grid;place-items:center;z-index:5;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#menuBtn:active{background:var(--acc)}
+#toast{right:64px}
+#cam{top:calc(64px + env(safe-area-inset-top))}
+#shade{position:fixed;inset:0;background:#0008;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s;z-index:20;touch-action:none}
+#shade.open{opacity:1;visibility:visible}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(78vw,320px);display:flex;flex-direction:column;background:var(--card);border-left:1px solid #3a424d;border-radius:18px 0 0 18px;box-shadow:-8px 0 28px #0009;transform:translateX(105%);visibility:hidden;transition:transform .25s ease,visibility .25s;z-index:21;touch-action:pan-y;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+#drawer.open{transform:none;visibility:visible}
+#drawer.drag{transition:none}
+#drawer header{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 12px 18px;border-bottom:1px solid #323a45;font-size:16px;font-weight:600}
+#menuClose{width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--mut);font-size:20px}
+#menuBody{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px}
 </style>
 </head>
 <body>
@@ -150,8 +163,54 @@ select.chipped{display:none}
   <div id="foot"><button id="export"><b>KAYDET</b><small>(.GLB)</small></button><button id="exportGltf"><b>KAYDET</b><small>(.GLTF)</small></button></div>
 </div>
 <div id="cam"><div class="cb"><button type="button" id="faceFocus" aria-label="Yüze odaklan" title="Yüze odaklan">◎</button><span>Yüz</span></div><div class="cb"><button type="button" id="camReset" aria-label="Kamerayı sıfırla" title="Kamerayı sıfırla">⟲</button><span>Kamera</span></div></div>
+<button type="button" id="menuBtn" aria-label="Menüyü aç" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<div id="shade"></div>
+<aside id="drawer" aria-label="Menü">
+  <header>Menü<button type="button" id="menuClose" aria-label="Menüyü kapat">✕</button></header>
+  <div id="menuBody">
+    <!-- Menü içeriği buraya eklenecek -->
+  </div>
+</aside>
 <div id="toast" hidden></div>
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/ui.js"></script>
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  const btn = el('menuBtn'), shade = el('shade'), drawer = el('drawer');
+  const setOpen = on => {
+    drawer.classList.remove('drag'); drawer.style.transform = ''; shade.style.opacity = '';
+    drawer.classList.toggle('open', on); shade.classList.toggle('open', on);
+    btn.setAttribute('aria-expanded', on);
+  };
+  btn.onclick = () => setOpen(true);
+  el('menuClose').onclick = shade.onclick = () => setOpen(false);
+  // Sağa kaydırınca kapanır; menü parmağı takip eder
+  let x0 = null, y0 = 0, dx = 0, t0 = 0, dragging = false;
+  for (const target of [drawer, shade]) {
+    target.addEventListener('touchstart', e => {
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; t0 = Date.now(); dragging = false;
+    }, { passive: true });
+    target.addEventListener('touchmove', e => {
+      if (x0 === null) return;
+      const x = e.touches[0].clientX - x0, y = e.touches[0].clientY - y0;
+      if (!dragging) {
+        if (Math.abs(x) < 8 && Math.abs(y) < 8) return;
+        if (x <= Math.abs(y)) { x0 = null; return; }
+        dragging = true; drawer.classList.add('drag');
+      }
+      dx = Math.max(0, x);
+      drawer.style.transform = 'translateX(' + dx + 'px)';
+      shade.style.opacity = Math.max(0, 1 - dx / drawer.offsetWidth);
+    }, { passive: true });
+    const end = () => {
+      if (dragging) setOpen(!(dx > drawer.offsetWidth * 0.3 || (dx > 40 && Date.now() - t0 < 250)));
+      x0 = null; dragging = false;
+    };
+    target.addEventListener('touchend', end);
+    target.addEventListener('touchcancel', end);
+  }
+})();
+</script>
 </body>
 </html>
