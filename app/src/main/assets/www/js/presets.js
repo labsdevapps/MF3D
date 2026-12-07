@@ -1,0 +1,78 @@
+// Hazır karakterler (meslekler). Her dokunuşta rolün sınırları içinde farklı bir kişi üretilir.
+//
+// KIYAFET EKLEMEK İÇİN: yeni giysi uygulamaya eklenince ilgili meslekte
+//   kadin / erkek alanına giysinin adını yaz, color'ı '' yap (orijinal renk)
+//   ve hazir listesine 'kadin' / 'erkek' ekle ("Geçici kıyafet" yazısı kalkar).
+import { setValue, clickRow, frames, toast } from './saved.js';
+
+const $ = s => document.querySelector(s);
+const WHITE = '#f2f2f2', BLACK = '#2a2a2e', GRAY = '#8d8f94', BLUE = '#2f6fb5', RED = '#c0392b', GREEN = '#3f8f4f', BROWN = '#7a5230';
+const F1 = 'female_casualsuit01', F2 = 'female_casualsuit02', FE = 'female_elegantsuit01';
+const M1 = 'male_casualsuit01', M2 = 'male_casualsuit02', ME = 'male_elegantsuit01', MW = 'male_worksuit01';
+
+const ROLES = [
+  { name: 'Doktor',     icon: '🩺', age: [30, 55], kadin: FE, erkek: ME, color: WHITE, hazir: [] },
+  { name: 'Hemşire',    icon: '💉', age: [23, 45], kadin: F1, erkek: M1, color: BLUE,  hazir: [] },
+  { name: 'Öğretmen',   icon: '📚', age: [26, 58], kadin: FE, erkek: M2, color: '',    hazir: [] },
+  { name: 'Aşçı',       icon: '🍳', age: [24, 55], kadin: F2, erkek: M1, color: WHITE, hazir: [] },
+  { name: 'Polis',      icon: '👮', age: [23, 45], kadin: F1, erkek: MW, color: BLACK, hazir: [], muscle: 62 },
+  { name: 'İtfaiyeci',  icon: '🚒', age: [23, 45], kadin: F2, erkek: MW, color: RED,   hazir: [], muscle: 70 },
+  { name: 'Çiftçi',     icon: '🌾', age: [28, 65], kadin: F1, erkek: MW, color: GREEN, hazir: [] },
+  { name: 'Tamirci',    icon: '🔧', age: [22, 58], kadin: F2, erkek: MW, color: '',    hazir: ['erkek'] },
+  { name: 'İş insanı',  icon: '💼', age: [28, 60], kadin: FE, erkek: ME, color: '',    hazir: ['kadin', 'erkek'] },
+  { name: 'Sporcu',     icon: '🏃', age: [19, 34], kadin: F1, erkek: M2, color: GRAY,  hazir: [], muscle: 78 },
+  { name: 'Garson',     icon: '🍽️', age: [20, 40], kadin: FE, erkek: ME, color: BLACK, hazir: [] },
+  { name: 'İnşaat işçisi', icon: '👷', age: [22, 55], kadin: F2, erkek: MW, color: BROWN, hazir: [], muscle: 68 }
+];
+
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+let busy = false;
+
+async function create(role, sex) {
+  if (busy || $('#loading')) return;
+  busy = true;
+  $('#menuClose').click();
+  try {
+    const age = rnd(role.age[0], role.age[1]);
+    // Yüz, saç, görünüm tipi: mevcut rastgele üretici (cinsiyet ve yaş sabit)
+    window.__wish = { ov: { gender: sex === 'kadin' ? 0 : 100, age } };
+    try { await $('#randomChar').onclick(); } finally { window.__wish = null; }
+    await frames();
+    if (role.muscle) { setValue('muscle', rnd(role.muscle - 6, role.muscle + 6), 'input'); setValue('weight', rnd(40, 55), 'input'); }
+    setValue('bodySel', '', 'change');
+    setValue('suitSel', role[sex], 'change');
+    clickRow('suitRow', role.color);
+    // Genç karakterde gri saç olmasın
+    if (age < 50 && $('#hairRow button.on')?.dataset.k === '#9a9893') {
+      clickRow('hairRow', '#3b2a20'); clickRow('browRow', '#3b2a20');
+    }
+    toast(role.name + ' hazır');
+  } finally { busy = false; }
+}
+
+for (const role of ROLES) {
+  const row = document.createElement('div'); row.className = 'role';
+  const title = document.createElement('div'); title.className = 'roleName';
+  const name = document.createElement('b'); name.textContent = role.icon + ' ' + role.name;
+  title.append(name);
+  if (role.hazir.length < 2) {
+    const note = document.createElement('small');
+    note.textContent = !role.hazir.length ? 'Geçici kıyafet' : (role.hazir[0] === 'erkek' ? 'Kadın: geçici kıyafet' : 'Erkek: geçici kıyafet');
+    title.append(note);
+  }
+  row.append(title);
+  for (const [sex, sign, label] of [['kadin', '♀', 'Kadın'], ['erkek', '♂', 'Erkek']]) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = sign;
+    b.setAttribute('aria-label', role.name + ' ' + label); b.title = label;
+    b.onclick = () => create(role, sex);
+    row.append(b);
+  }
+  $('#roleList').append(row);
+}
+
+const tabs = document.querySelectorAll('#menuTabs button');
+tabs.forEach(t => t.onclick = () => {
+  tabs.forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('#menuBody .mpane').forEach(p => p.hidden = p.dataset.m !== t.dataset.m);
+  $('#menuBody').scrollTop = 0;
+});

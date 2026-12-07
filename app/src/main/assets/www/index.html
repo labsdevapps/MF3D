@@ -116,6 +116,12 @@ select.chipped{display:none}
 .savedDel.sure{background:#a22;border-color:#a22;color:#fff}
 #savedEmpty{color:var(--mut);font-size:13px;text-align:center;padding:24px 8px;line-height:1.5}
 #savedEmpty[hidden]{display:none}
+.mpane[hidden]{display:none}
+.role{display:flex;align-items:center;gap:6px;margin:0 0 8px;padding:6px 6px 6px 12px;border:1px solid #3a424d;border-radius:12px;background:#1c2128}
+.roleName{flex:1;display:flex;flex-direction:column;gap:2px;font-size:14px;min-width:0}
+.roleName small{color:var(--mut);font-size:11px}
+.role button{width:42px;height:40px;border:1px solid #3a424d;border-radius:10px;background:none;color:var(--fg);font-size:18px;padding:0}
+.role button:active{background:var(--acc);border-color:var(--acc)}
 </style>
 </head>
 <body>
@@ -180,16 +186,20 @@ select.chipped{display:none}
 <div id="shade"></div>
 <aside id="drawer" aria-label="Menü">
   <header>Menü<button type="button" id="menuClose" aria-label="Menüyü kapat">✕</button></header>
-  <nav id="menuTabs"><button type="button" class="on">Kaydedilen karakterler</button></nav>
+  <nav id="menuTabs"><button type="button" class="on" data-m="saved">Kaydedilenler</button><button type="button" data-m="roles">Hazır karakterler</button></nav>
   <div id="menuBody">
+    <div class="mpane" data-m="saved">
     <div id="savedEmpty">Henüz kayıtlı karakter yok.<br>Sağdaki Kaydet butonuna bas.</div>
     <div id="savedList"></div>
+    </div>
+    <div class="mpane" data-m="roles" id="roleList" hidden></div>
   </div>
 </aside>
 <div id="toast" hidden></div>
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/ui.js"></script>
 <script type="module" src="js/saved.js"></script>
+<script type="module" src="js/presets.js"></script>
 <script>
 (() => {
   const el = id => document.getElementById(id);

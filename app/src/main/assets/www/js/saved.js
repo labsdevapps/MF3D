@@ -12,7 +12,7 @@ const load = () => {
 const store = list => {
   try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch (e) { return false; }
 };
-const toast = t => {
+export const toast = t => {
   const e = $('#toast'); e.textContent = t; e.hidden = false;
   clearTimeout(toast.h); toast.h = setTimeout(() => e.hidden = true, 3000);
 };
@@ -28,9 +28,9 @@ function capture() {
 }
 
 const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
-const setValue = (id, v, type) => { const el = document.getElementById(id); if (el && v !== undefined) { el.value = v; fire(el, type); } };
-const clickRow = (id, k) => { const b = [...document.querySelectorAll('#' + id + ' button')].find(x => x.dataset.k === k); if (b) b.click(); };
-const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+export const setValue = (id, v, type) => { const el = document.getElementById(id); if (el && v !== undefined) { el.value = v; fire(el, type); } };
+export const clickRow = (id, k) => { const b = [...document.querySelectorAll('#' + id + ' button')].find(x => x.dataset.k === k); if (b) b.click(); };
+export const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
 
 async function restore(s) {
   // Önce yaş ve cinsiyet: vücut ve giysi listeleri buna göre dolar
