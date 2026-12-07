@@ -17,9 +17,9 @@ const COV = 'elvs_male_coveralls_1', TENNIS = 'punkduck_tennis_dress';
 const M1 = 'male_casualsuit01', M2 = 'male_casualsuit02', ME = 'male_elegantsuit01', MW = 'male_worksuit01';
 
 const ROLES = [
-  { name: 'Doktor',     icon: '🩺', age: [30, 55], kadin: DOC, erkek: DOC, pants: NOPANTS, accessories: { acc_neck: 'acc_stethoscope', acc_held: 'acc_medbag' }, color: '', hazir: ['kadin', 'erkek'] },
-  { name: 'Hemşire',    icon: '💉', age: [23, 45], kadin: NUR, erkek: NUR, pants: NOPANTS, accessories: { acc_neck: 'acc_stethoscope' }, color: '', hazir: ['kadin', 'erkek'] },
-  { name: 'Öğretmen',   icon: '📚', age: [26, 58], kadin: TCH, erkek: TCH, pants: NOPANTS, accessories: { acc_held: 'acc_book' }, color: '', hazir: ['kadin', 'erkek'] },
+  { name: 'Doktor',     icon: '🩺', age: [30, 55], kadin: DOC, erkek: DOC, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'] },
+  { name: 'Hemşire',    icon: '💉', age: [23, 45], kadin: NUR, erkek: NUR, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'] },
+  { name: 'Öğretmen',   icon: '📚', age: [26, 58], kadin: TCH, erkek: TCH, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'] },
   { name: 'Aşçı',       icon: '🍳', age: [24, 55], hat: 'uniform_hat_chef', kadin: CHF, erkek: CHF, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'] },
   { name: 'Polis',      icon: '👮', age: [23, 45], hat: 'uniform_hat_police', kadin: POL, erkek: POL, pants: NOPANTS, color: '', hazir: ['kadin', 'erkek'], muscle: 62 },
   { name: 'İtfaiyeci',  icon: '🚒', age: [23, 45], kadin: FIRE.kadin, erkek: FIRE.erkek, pants: { kadin: '', erkek: '' }, color: '', hazir: ['kadin', 'erkek'], muscle: 70 },
@@ -53,8 +53,6 @@ async function create(role, sex) {
     if (pn !== undefined) { setValue('pantsSel', pn, 'change'); clickRow('pantsRow', ''); }
     setValue('hatSel', role.hat || '', 'change'); if (role.hat) clickRow('hatRow', '');
     clickRow('suitRow', role.colorBy && role.colorBy[sex] !== undefined ? role.colorBy[sex] : role.color);
-    // Mesleğe özgü gerçek aksesuarları da karaktere uygula; kullanıcı Aksesuar sekmesinden değiştirebilir.
-    if (window.mhAcc) window.mhAcc.apply(role.accessories || {});
     // Genç karakterde gri saç olmasın
     if (age < 50 && $('#hairRow button.on')?.dataset.k === '#9a9893') {
       clickRow('hairRow', '#3b2a20'); clickRow('browRow', '#3b2a20');
