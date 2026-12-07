@@ -150,25 +150,49 @@ $('#animNone').onclick = () => setAll(false);
 // ---- kamera düğmesi ----
 $('#camReset').onclick = () => { if (window.mh && window.mh.view) window.mh.view.fit(); buzz(); };
 
-// ---- aksesuar sekmesi: tür çipleri, yaş ve cinsiyete göre süzme ----
+// ---- aksesuar sekmesi: gerçek parçalar (view.d.clothes, tür acc_*) + yakında listesi ----
 // Cinsiyet: f kadın, m erkek, u unisex. Yaş grubu: b bebek 0-3, c çocuk 4-12, a yetişkin 13+
-const ACC_TYPES = [['face', 'Yüz'], ['ear', 'Kulak'], ['neck', 'Boyun'], ['hand', 'El'], ['other', 'Diğer']];
-const ACC = {
-  face: [['Güneş gözlüğü', 'u', 'ca'], ['Numaralı gözlük', 'u', 'ca'], ['Maske', 'u', 'ca']],
-  ear: [['Küpe', 'f', 'a'], ['Kulaklık', 'u', 'ca']],
-  neck: [['Kolye', 'f', 'a'], ['Eşarp', 'u', 'ca'], ['Kravat', 'm', 'a'], ['Papyon', 'm', 'ca'], ['Önlük', 'u', 'b']],
-  hand: [['Saat', 'u', 'a'], ['Bilezik', 'f', 'ca'], ['Yüzük', 'u', 'a'], ['Eldiven', 'u', 'ca']],
-  other: [['Çanta', 'f', 'a'], ['Sırt çantası', 'u', 'ca'], ['Kemer', 'u', 'a'], ['Emzik', 'u', 'b']]
+// Gerçek parçaların türü, cinsiyeti, yaşı ve adı tools/convert_makehuman.py içindeki ACC_META tablosundadır.
+const ACC_TYPES = [['acc_face', 'Yüz'], ['acc_ear', 'Kulak'], ['acc_neck', 'Boyun'], ['acc_hand', 'El'], ['acc_held', 'Elde'], ['acc_weapon', 'Silah'], ['acc_other', 'Diğer']];
+const ACC_SOON = {   // henüz üretilmemiş parçalar: [ad, cinsiyet, yaş grupları]
+  acc_face: [['Maske', 'u', 'ca'], ['Dalış gözlüğü', 'u', 'ca'], ['VR gözlüğü', 'u', 'a']],
+  acc_ear: [['Halka küpe', 'f', 'a'], ['Kulaklık', 'u', 'ca']],
+  acc_neck: [['Eşarp', 'u', 'ca'], ['Kravat', 'm', 'a'], ['Papyon', 'm', 'ca'], ['Önlük', 'u', 'b']],
+  acc_hand: [['Bilezik', 'f', 'ca'], ['Yüzük', 'u', 'a'], ['Eldiven', 'u', 'ca']],
+  acc_held: [['Kitap', 'u', 'ca'], ['Laptop', 'u', 'a'], ['Şemsiye', 'u', 'ca'], ['Bardak', 'u', 'ca'], ['Biberon', 'u', 'b']],
+  acc_weapon: [['Kılıç', 'u', 'a'], ['Kalkan', 'u', 'a'], ['Yay', 'u', 'a']],
+  acc_other: [['Çanta', 'f', 'a'], ['Kemer', 'u', 'a'], ['Emzik', 'u', 'b']]
 };
 const ACC_SEX = { f: 'kadın', m: 'erkek', u: 'unisex' };
 const ACC_AGE = { b: 'bebek', c: 'çocuk', a: 'yetişkin' };
-let accType = 'face', accAll = false;
+const SEXC = { female: 'f', male: 'm', unisex: 'u' };
+let accType = 'acc_face', accAll = false, accSig = '';
+const accSel = {};                                   // tür -> seçili parça adı
+const accView = () => { const m = window.mh; return m && m.view && m.view.d && m.view.d.clothes ? m.view : null; };
 const accYears = () => parseInt($('#yearsOut').textContent, 10) || +$('#age').value;
 const accGroup = y => y <= 3 ? 'b' : y <= 12 ? 'c' : 'a';
+const accSex = () => +$('#gender').value < 50 ? 'f' : 'm';
+const accFits = (s, a, sx, g) => (s === 'u' || s === sx) && a.includes(g);
+const accReal = kind => { const v = accView(); return v ? v.d.clothes.variants.filter(x => x.kind === kind) : []; };
+function accSet(kind, name) {
+  const v = accView(); if (!v) return;
+  accSel[kind] = name || '';
+  v.setCloth(kind, name || null);
+}
+// Karakterin yaşı veya cinsiyeti değişince uymayan seçili parçalar çıkarılır
+function accCheck() {
+  if (accAll) return;
+  const g = accGroup(accYears()), sx = accSex();
+  for (const [kind] of ACC_TYPES) {
+    const name = accSel[kind]; if (!name) continue;
+    const x = accReal(kind).find(r => r.name === name);
+    if (!x || !accFits(SEXC[x.gender] || 'u', x.ages || 'cba', sx, g)) accSet(kind, null);
+  }
+}
 function accRender() {
   const types = $('#accTypes'), items = $('#accItems'), note = $('#accNote');
   if (!types) return;
-  const years = accYears(), g = accGroup(years), sx = +$('#gender').value < 50 ? 'f' : 'm';
+  const years = accYears(), g = accGroup(years), sx = accSex();
   types.textContent = ''; items.textContent = '';
   for (const [k, n] of ACC_TYPES) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = n;
@@ -176,23 +200,47 @@ function accRender() {
     b.onclick = () => { accType = k; accRender(); buzz(); };
     types.append(b);
   }
-  const none = document.createElement('button'); none.type = 'button'; none.textContent = 'Yok'; none.className = 'on';
+  const none = document.createElement('button'); none.type = 'button'; none.textContent = 'Yok';
+  none.classList.toggle('on', !accSel[accType]);
+  none.onclick = () => { accSet(accType, null); accRender(); buzz(); };
   items.append(none);
-  const list = ACC[accType].filter(([, s, a]) => accAll || ((s === 'u' || s === sx) && a.includes(g)));
-  for (const [name, s, a] of list) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'soon';
-    b.textContent = accAll ? name + ' (' + ACC_SEX[s] + ', ' + [...a].map(x => ACC_AGE[x]).join('/') + ')' : name;
+  const real = accReal(accType), labels = new Set(real.map(x => x.label));
+  let shown = 0;
+  for (const x of real) {
+    const s = SEXC[x.gender] || 'u', a = x.ages || 'cba';
+    if (!accAll && !accFits(s, a, sx, g)) continue;
+    const b = document.createElement('button'); b.type = 'button'; shown++;
+    b.textContent = (x.label || x.name) + (accAll ? ' (' + ACC_SEX[s] + ', ' + [...a].map(c => ACC_AGE[c]).join('/') + ')' : '');
+    b.classList.toggle('on', accSel[accType] === x.name);
+    b.onclick = () => { accSet(accType, accSel[accType] === x.name ? null : x.name); accRender(); buzz(); };
+    items.append(b);
+  }
+  let soon = 0;
+  for (const [name, s, a] of ACC_SOON[accType] || []) {
+    if (labels.has(name) || (!accAll && !accFits(s, a, sx, g))) continue;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'soon'; soon++;
+    b.textContent = accAll ? name + ' (' + ACC_SEX[s] + ', ' + [...a].map(c => ACC_AGE[c]).join('/') + ')' : name;
     b.onclick = () => { note.textContent = name + ' yakında eklenecek.'; buzz(); };
     items.append(b);
   }
   $('#accHint').textContent = accAll ? 'Tüm aksesuarlar gösteriliyor.' : 'Seçili karaktere göre: ' + (sx === 'f' ? 'kadın' : 'erkek') + ', ' + years + ' yaş (' + ACC_AGE[g] + ').';
-  note.textContent = list.length ? 'Parçalar yakında. Şimdilik hepsi "Yakında".' : 'Bu yaş ve cinsiyet için bu türde parça yok.';
+  note.textContent = shown + soon ? (soon ? 'Soluk olanlar yakında eklenecek.' : '') : 'Bu yaş ve cinsiyet için bu türde parça yok.';
   $('#accAll').textContent = accAll ? 'Süzmeyi aç' : 'Hepsini göster';
 }
-$('#accAll').onclick = () => { accAll = !accAll; accRender(); buzz(); };
-for (const t of ['input', 'change', 'click']) {
-  document.addEventListener(t, e => {
-    if (e.target.closest && e.target.closest('#age,#gender,#sexRow,#raceRow,#tabs')) requestAnimationFrame(accRender);
-  }, true);
-}
+$('#accAll').onclick = () => { accAll = !accAll; if (!accAll) accCheck(); accRender(); buzz(); };
+// Yaş ve cinsiyet kodla da değişebilir (yazıdan karakter, rastgele, kayıtlı karakter): imza değişince süz ve çiz
+setInterval(() => {
+  if (!accView()) return;
+  const sig = accYears() + '|' + accSex();
+  if (sig !== accSig) { accSig = sig; accCheck(); accRender(); }
+}, 400);
+$('#tabs').addEventListener('click', () => requestAnimationFrame(accRender));
+// Kayıtlı karakterler (saved.js) seçili aksesuarları buradan okur ve yazar
+window.mhAcc = {
+  get: () => Object.fromEntries(Object.entries(accSel).filter(([, v]) => v)),
+  apply: map => {
+    for (const [kind] of ACC_TYPES) { const n = (map && map[kind]) || ''; if ((accSel[kind] || '') !== n) accSet(kind, n || null); }
+    accRender();
+  }
+};
 accRender();

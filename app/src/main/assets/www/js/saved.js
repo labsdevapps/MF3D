@@ -24,6 +24,7 @@ function capture() {
   for (const id of SELECTS) s.select[id] = $('#' + id).value;
   for (const id of ROWS) { const on = $('#' + id + ' button.on'); if (on) s.row[id] = on.dataset.k; }
   for (const el of document.querySelectorAll('#faceBox input[id^="f_"]')) s.face[el.id] = el.value;
+  s.acc = window.mhAcc ? window.mhAcc.get() : {};   // seçili aksesuarlar (ui.js)
   return s;
 }
 
@@ -42,6 +43,7 @@ async function restore(s) {
   for (const [id, v] of Object.entries(s.face)) setValue(id, v, 'input');
   for (const id of SELECTS) setValue(id, s.select[id], 'change');
   for (const id of ROWS) if (id !== 'raceRow' && s.row[id] !== undefined) clickRow(id, s.row[id]);
+  if (window.mhAcc) window.mhAcc.apply(s.acc || {});   // eski kayıtlarda aksesuar yok: hepsi çıkar
   await frames();
   fire($('#age'), 'change');   // kamerayı yeni boya göre ayarla
 }

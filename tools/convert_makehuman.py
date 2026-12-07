@@ -67,7 +67,7 @@ for _f in _glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'h
 # giysiler (tools/clothes/<ad>/): her klasör bir .mhclo + .obj + *_diffuse.png
 CLO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'clothes')
 # Mesleki giysiler (elvs_*, punkduck_*) listenin sonuna: mevcut sıra ve varsayılan seçim değişmesin
-CLOTH_DIRS = sorted(_glob.glob(os.path.join(CLO_DIR, '*')), key=lambda d: (os.path.basename(d).startswith(('elvs_', 'punkduck_', 'uniform_', 'adult_')), os.path.basename(d)))
+CLOTH_DIRS = sorted(_glob.glob(os.path.join(CLO_DIR, '*')), key=lambda d: (os.path.basename(d).startswith(('elvs_', 'punkduck_', 'uniform_', 'adult_', 'acc_')), os.path.basename(d)))
 CLOTH_IDS = set()
 for _d in CLOTH_DIRS: CLOTH_IDS |= {i for r in read_mhclo(_glob.glob(os.path.join(_d, '*.mhclo'))[0])[1] for i in r[0]}
 # kas gövdeleri (tools/bodies/<ad>/): .proxy (taban modele referans) + .obj (kendi UV'leri)
@@ -449,7 +449,26 @@ def read_delete(path):
         elif len(p) == 1: out.add(int(p[0]))
     return sorted(v for v in out if v < nBody)
 FEMALE_ONLY = ('toigo_halter_dress', 'toigo_shift_dress', 'toigo_dress_with_tiered', 'toigo_bodice_dress', 'toigo_keyhole', 'toigo_camisole', 'toigo_strapless', 'toigo_cut_out', 'aethelraed_flapper')
+# aksesuarlar (tools/make_acc.py): ad -> (tür, cinsiyet, yaş grupları, Türkçe ad). Yaş: b bebek 0-3, c çocuk 4-12, a yetişkin 13+
+ACC_META = {
+    'acc_sunglasses': ('acc_face', 'unisex', 'ca', 'Güneş gözlüğü'),
+    'acc_glasses': ('acc_face', 'unisex', 'ca', 'Numaralı gözlük'),
+    'acc_earring': ('acc_ear', 'female', 'a', 'Küpe'),
+    'acc_necklace': ('acc_neck', 'female', 'a', 'Kolye'),
+    'acc_watch': ('acc_hand', 'unisex', 'a', 'Saat'),
+    'acc_phone': ('acc_held', 'unisex', 'ca', 'Telefon'),
+    'acc_tablet': ('acc_held', 'unisex', 'ca', 'Tablet'),
+    'acc_backpack': ('acc_other', 'unisex', 'ca', 'Sırt çantası'),
+}
+def acc_extra(name):
+    if not name.startswith('acc_'): return {}
+    m = ACC_META.get(name)
+    if not m: raise SystemExit('ACC_META içinde yok: ' + name)
+    return {'label': m[3], 'ages': m[2]}
 def cloth_meta(name):
+    if name.startswith('acc_'):
+        if name not in ACC_META: raise SystemExit('ACC_META içinde yok: ' + name)
+        return ACC_META[name][0], ACC_META[name][1]
     if name.startswith('adult_'): return 'suit', 'male' if name == 'adult_trunks' else 'female'   # tools/make_swimwear.py (yalnızca 18+)
     if name.startswith('uniform_hat'): return 'hat', 'unisex'
     if name.startswith('uniform_'): return 'suit', 'unisex'   # tools/make_uniforms.py ile üretilen mesleki üniformalar
@@ -512,7 +531,7 @@ def build_cloth(name, folder):
     t0 = len(ctris) // 3; ctris.extend(tris_)
     _dels = read_delete(os.path.join(folder, name + '.mhclo'))
     kind, gender = cloth_meta(name)
-    cvariants.append({'del': _dels, 'kind': kind, 'gender': gender, 'adult': name.startswith('adult_'), 'name': name, 'nV': len(order), 'nTri': len(tris_) // 3, 'vOff': base, 'tOff': t0})
+    cvariants.append({'del': _dels, 'kind': kind, 'gender': gender, 'adult': name.startswith('adult_'), **acc_extra(name), 'name': name, 'nV': len(order), 'nTri': len(tris_) // 3, 'vOff': base, 'tOff': t0})
     print('giysi', name, kind, gender, 'köşe', len(order), 'üçgen', len(tris_) // 3)
 
 cvariants, crefs, cwts, coffs, ctris, ccols = [], [], [], [], [], []
