@@ -79,7 +79,7 @@ select.chipped{display:none}
 #head::after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;background:linear-gradient(var(--card),rgba(38,44,53,0));pointer-events:none}
 #foot::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:18px;background:linear-gradient(rgba(38,44,53,0),var(--card));pointer-events:none}
 #applyChar,#randomChar{background:rgba(79,140,255,.16);border:1px solid var(--acc);color:#d6e4ff}
-#randomChar{margin:4px 0 8px}
+#randomChar{margin:4px 0 8px;display:flex;align-items:center;justify-content:center;gap:8px}
 #export{padding:14px;font-size:16px;font-weight:600;box-shadow:0 2px 10px rgba(79,140,255,.35)}
 .anim[hidden],#animBox h4[hidden],#animEmpty[hidden]{display:none}
 .anim button{padding:11px 10px}
@@ -107,7 +107,7 @@ select.chipped{display:none}
     <textarea id="wish" rows="3" placeholder="Örn: 35 yaşında, kilolu, mavi gözlü, kıvırcık saçlı bir kadın. Siyah takım elbise giysin."></textarea>
     <div class="hint">Yaş, cinsiyet, kilo, boy, göz ve saç rengi, saç modeli, yüz özellikleri ve giysiyi yazabilirsin. Yazmadıkların rastgele seçilir.</div>
     <button id="applyChar">✨ Yazdığımdan karakteri oluştur</button>
-    <button id="randomChar">✦ Rastgele karakter oluştur</button>
+    <button id="randomChar"><img src="dice3d.svg" width="24" height="24" alt="">Rastgele karakter oluştur</button>
     <div class="seg" id="sexRow"><button type="button" data-k="kiz">♀ Kadın</button><button type="button" data-k="erkek">♂ Erkek</button></div>
     <label>Yaş <span id="yearsOut"></span></label><input id="age" type="range" min="1" max="90" value="30">
     <label>Cinsiyet <span>kadın ↔ erkek</span></label><input id="gender" type="range" min="0" max="100" value="50">
