@@ -451,6 +451,17 @@ def read_delete(path):
 FEMALE_ONLY = ('toigo_halter_dress', 'toigo_shift_dress', 'toigo_dress_with_tiered', 'toigo_bodice_dress', 'toigo_keyhole', 'toigo_camisole', 'toigo_strapless', 'toigo_cut_out', 'aethelraed_flapper')
 # aksesuarlar (tools/make_acc.py): ad -> (tür, cinsiyet, yaş grupları, Türkçe ad). Yaş: b bebek 0-3, c çocuk 4-12, a yetişkin 13+
 ACC_META = {
+    'acc_sword': ('acc_weapon', 'unisex', 'a', 'Kılıç'),
+    'acc_shield': ('acc_weapon', 'unisex', 'a', 'Kalkan'),
+    'acc_bow': ('acc_weapon', 'unisex', 'a', 'Yay'),
+    'acc_axe': ('acc_weapon', 'unisex', 'a', 'Balta'),
+    'acc_staff': ('acc_weapon', 'unisex', 'a', 'Asa'),
+    'acc_stethoscope': ('acc_neck', 'unisex', 'a', 'Stetoskop'),
+    'acc_medbag': ('acc_held', 'unisex', 'a', 'Tıbbi çanta'),
+    'acc_schoolbag': ('acc_other', 'unisex', 'c', 'Okul çantası'),
+    'acc_pacifier': ('acc_other', 'unisex', 'b', 'Emzik'),
+    'acc_bib': ('acc_neck', 'unisex', 'b', 'Önlük'),
+    'acc_teddy': ('acc_held', 'unisex', 'bc', 'Oyuncak ayı'),
     'acc_mask': ('acc_face', 'unisex', 'ca', 'Maske'),
     'acc_headphones': ('acc_ear', 'unisex', 'ca', 'Kulaklık'),
     'acc_scarf': ('acc_neck', 'unisex', 'ca', 'Eşarp'),

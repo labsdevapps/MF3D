@@ -436,6 +436,98 @@ def cup():
     return emit('acc_cup', m, {'cup': (240, 240, 236)})
 res['cup'] = cup()
 
+
+# ====== tur 3 ======
+def sword():
+    m = Mesh(); hc = hand_pt(-1)
+    m.add(box(hc + (0, -0.2, 0), (0.22, 1.2, 0.22)), 'grip', mask=ishand | isfore)
+    m.add(box(hc + (0, 0.5, 0), (1.2, 0.16, 0.18)), 'guard', mask=ishand | isfore)
+    m.add(box(hc + (0, 4.2, 0), (0.14, 7.0, 0.04)), 'blade', mask=ishand | isfore)
+    return emit('acc_sword', m, {'blade': (200, 206, 214), 'guard': (196, 160, 60), 'grip': (90, 52, 30)})
+res['sword'] = sword()
+
+def shield():
+    m = Mesh(); hc = hand_pt(1) + np.array([0, 0.6, 0.7])
+    m.add(ellipsoid(hc, (1.5, 1.8, 0.18), nu=14, nv=8), 'face', mask=ishand | isfore)
+    m.add(ellipsoid(hc + (0, 0, 0.2), (0.4, 0.4, 0.2), nu=10, nv=6), 'boss', mask=ishand | isfore)
+    return emit('acc_shield', m, {'face': (120, 84, 52), 'boss': (222, 176, 62)})
+res['shield'] = shield()
+
+def bow():
+    m = Mesh(); hc = hand_pt(1)
+    pts = [hc + np.array([0.6 * (1 - t * t), 5.0 * t, 0.0]) for t in np.linspace(-1, 1, 13)]
+    m.add(tube(spline(pts, 4), 0.1, n=6), 'wood', mask=ishand | isfore)
+    m.add(tube([hc + (0, 5.0, 0), hc + (0, -5.0, 0)], 0.02, n=4), 'string', mask=ishand | isfore)
+    return emit('acc_bow', m, {'wood': (110, 72, 40), 'string': (236, 232, 220)})
+res['bow'] = bow()
+
+def axe():
+    m = Mesh(); hc = hand_pt(-1)
+    m.add(box(hc + (0, 2.0, 0), (0.22, 5.0, 0.22)), 'wood', mask=ishand | isfore)
+    m.add(box(hc + (0, 4.4, 0.25), (1.3, 1.5, 0.3)), 'steel', mask=ishand | isfore)
+    return emit('acc_axe', m, {'wood': (120, 80, 44), 'steel': (176, 180, 188)})
+res['axe'] = axe()
+
+def staff():
+    m = Mesh(); hc = hand_pt(-1)
+    m.add(box(hc + (0, 4.0, 0), (0.2, 10.0, 0.2)), 'wood', mask=ishand | isfore)
+    m.add(ellipsoid(hc + (0, 9.6, 0), (0.42, 0.42, 0.42), nu=10, nv=6), 'gem', mask=ishand | isfore)
+    return emit('acc_staff', m, {'wood': (100, 66, 38), 'gem': (80, 150, 220)})
+res['staff'] = staff()
+
+def stethoscope():
+    m = Mesh(); K = 40; yb = nbase + 0.5; path, hints = [], []
+    for i in range(K):
+        t = 2 * np.pi * i / K
+        y = yb - 1.0 * max(0.0, np.cos(t)) ** 2.5
+        r = surf_r(y, t) + 0.08
+        path.append((r * np.sin(t), y, ncz + r * np.cos(t))); hints.append((np.sin(t), 0.0, np.cos(t)))
+    m.add(tube(path, 0.07, closed=True, n=6, hints=hints), 'tube', mode='deform', mask=isneck | istorso)
+    yd = nbase - 1.8; zd = torso_z(0, yd, front=True) + 0.1
+    m.add(ellipsoid((0, yd, zd), (0.35, 0.35, 0.1), nu=12, nv=8), 'disk', mask=istorso)
+    return emit('acc_stethoscope', m, {'tube': (40, 40, 46), 'disk': (196, 198, 204)})
+res['stethoscope'] = stethoscope()
+
+def medbag():
+    m = Mesh(); hc = hand_pt(1)
+    m.add(box(hc + (0, -0.4, 0), (1.6, 1.0, 0.7)), 'case', mask=ishand | isfore)
+    m.add(box(hc + (0, 0.25, 0), (0.8, 0.14, 0.14)), 'handle', mask=ishand | isfore)
+    m.add(box(hc + (0, -0.4, 0.36), (0.3, 0.3, 0.04)), 'cross', mask=ishand | isfore)
+    return emit('acc_medbag', m, {'case': (232, 232, 236), 'handle': (40, 40, 46), 'cross': (200, 40, 40)})
+res['medbag'] = medbag()
+
+def schoolbag():
+    m = Mesh(); zb = torso_z(0, 3.9, front=False, dx=0.8, dy=0.9); zc = zb - 0.5 - TUNE['bag_gap']
+    m.add(box((0, 3.9, zc), (1.9, 2.4, 0.9)), 'main', mask=istorso)
+    m.add(box((0, 3.4, zc - 0.5), (1.4, 1.0, 0.2)), 'pocket', mask=istorso)
+    m.add(box((0, 5.1, zc), (1.6, 0.14, 0.8)), 'trim', mask=istorso)
+    return emit('acc_schoolbag', m, {'main': (232, 178, 40), 'pocket': (200, 146, 28), 'trim': (40, 40, 46)})
+res['schoolbag'] = schoolbag()
+
+def pacifier():
+    m = Mesh(); my = chin + 0.9
+    zf = mx(Z[H[np.abs(Y[H] - my) < 0.3]], zEye * 0.8); zp = zf + 0.35
+    m.add(ellipsoid((0, my, zp), (0.3, 0.3, 0.14), nu=10, nv=6), 'nipple', mask=ishead)
+    m.add(ellipsoid((0, my - 0.45, zp), (0.5, 0.12, 0.1), nu=12, nv=6), 'shield', mask=ishead)
+    return emit('acc_pacifier', m, {'nipple': (246, 176, 196), 'shield': (96, 180, 230)})
+res['pacifier'] = pacifier()
+
+def bib():
+    m = Mesh(); yb = nbase - 1.2; zb = torso_z(0, yb, front=True) + 0.1
+    m.add(box((0, yb, zb), (1.6, 2.0, 0.08)), 'bib', mask=istorso)
+    m.add(rod((0, nbase + 0.2, ncz + 0.4), (0, yb + 0.8, zb), 0.1, 0.1), 'strap', mask=istorso)
+    return emit('acc_bib', m, {'bib': (250, 214, 92), 'strap': (232, 96, 92)})
+res['bib'] = bib()
+
+def teddy():
+    m = Mesh(); hc = hand_pt(-1)
+    m.add(ellipsoid(hc + (0, -0.8, 0.3), (1.0, 1.3, 0.9), nu=12, nv=8), 'bear', mask=ishand | isfore)
+    m.add(ellipsoid(hc + (0, 0.9, 0.3), (0.8, 0.8, 0.8), nu=12, nv=8), 'bear', mask=ishand | isfore)
+    for s in (-1, 1):
+        m.add(ellipsoid(hc + (s * 0.6, 1.7, 0.3), (0.3, 0.3, 0.15), nu=8, nv=6), 'bear', mask=ishand | isfore)
+    return emit('acc_teddy', m, {'bear': (156, 102, 60)})
+res['teddy'] = teddy()
+
 # ---- önizleme: ön, yan ve kafa yakını ----
 if PREV:
     from PIL import ImageDraw
