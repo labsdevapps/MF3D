@@ -103,6 +103,19 @@ select.chipped{display:none}
 #drawer header{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 12px 18px;border-bottom:1px solid #323a45;font-size:16px;font-weight:600}
 #menuClose{width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--mut);font-size:20px}
 #menuBody{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px}
+/* --- Kaydedilen karakterler --- */
+#saveChar{display:grid;place-items:center}
+#menuTabs{display:flex;gap:4px;margin:10px 12px 0;padding:3px;background:#1c2128;border:1px solid #3a424d;border-radius:12px}
+#menuTabs button{flex:1;padding:8px 0;border:0;border-radius:9px;background:none;color:var(--mut);font-size:13px}
+#menuTabs button.on{background:var(--acc);color:#fff}
+.saved{display:flex;gap:6px;margin:0 0 8px}
+.savedOpen{flex:1;display:flex;flex-direction:column;gap:2px;text-align:left;padding:10px 12px;border:1px solid #3a424d;border-radius:12px;background:#1c2128;color:var(--fg);font-size:14px}
+.savedOpen:active{border-color:var(--acc)}
+.savedOpen small{color:var(--mut);font-size:12px}
+.savedDel{min-width:44px;border:1px solid #3a424d;border-radius:12px;background:none;color:var(--mut);font-size:14px}
+.savedDel.sure{background:#a22;border-color:#a22;color:#fff}
+#savedEmpty{color:var(--mut);font-size:13px;text-align:center;padding:24px 8px;line-height:1.5}
+#savedEmpty[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -162,18 +175,21 @@ select.chipped{display:none}
 
   <div id="foot"><button id="export"><b>KAYDET</b><small>(.GLB)</small></button><button id="exportGltf"><b>KAYDET</b><small>(.GLTF)</small></button></div>
 </div>
-<div id="cam"><div class="cb"><button type="button" id="faceFocus" aria-label="Yüze odaklan" title="Yüze odaklan">◎</button><span>Yüz</span></div><div class="cb"><button type="button" id="camReset" aria-label="Kamerayı sıfırla" title="Kamerayı sıfırla">⟲</button><span>Kamera</span></div></div>
+<div id="cam"><div class="cb"><button type="button" id="faceFocus" aria-label="Yüze odaklan" title="Yüze odaklan">◎</button><span>Yüz</span></div><div class="cb"><button type="button" id="camReset" aria-label="Kamerayı sıfırla" title="Kamerayı sıfırla">⟲</button><span>Kamera</span></div><div class="cb"><button type="button" id="saveChar" aria-label="Karakteri kaydet" title="Karakteri kaydet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg></button><span>Kaydet</span></div></div>
 <button type="button" id="menuBtn" aria-label="Menüyü aç" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <div id="shade"></div>
 <aside id="drawer" aria-label="Menü">
   <header>Menü<button type="button" id="menuClose" aria-label="Menüyü kapat">✕</button></header>
+  <nav id="menuTabs"><button type="button" class="on">Kaydedilen karakterler</button></nav>
   <div id="menuBody">
-    <!-- Menü içeriği buraya eklenecek -->
+    <div id="savedEmpty">Henüz kayıtlı karakter yok.<br>Sağdaki Kaydet butonuna bas.</div>
+    <div id="savedList"></div>
   </div>
 </aside>
 <div id="toast" hidden></div>
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/ui.js"></script>
+<script type="module" src="js/saved.js"></script>
 <script>
 (() => {
   const el = id => document.getElementById(id);
