@@ -68,6 +68,8 @@ def outfit(name, off_fn, col_fn, palette, keep=None, mask=None):
     for v in idx:
         x, y, z = P[v]; nrm = N[v]
         off = off_fn(v, x, y, z, nrm)
+        cname = col_fn(v, x, y, z, nrm)
+        if np.isscalar(off) and cname in ('pkt', 'btn'): off += 0.05      # cep / düğme hafif kabarık
         o = nrm * off if np.isscalar(off) else np.asarray(off, dtype=float)
         objv.append(P[v] + o)
         rows.append('%d %d %d 1.000000 0.000000 0.000000 %.6f %.6f %.6f' % (v, v, v, o[0], o[1], o[2]))
@@ -87,18 +89,21 @@ def outfit(name, off_fn, col_fn, palette, keep=None, mask=None):
     print(name, len(idx), 'köşe', len(fs), 'dörtgen')
     return idx, fs, np.array(objv), np.array([pal[pidx[col_fn(v, *P[v], N[v])]] for v in idx])
 
+box = lambda x, y, z, n, x0, x1, y0, y1: n[2] > 0.3 and z > 0.2 and x0 <= abs(x) <= x1 and y0 <= y <= y1
+btn_line = lambda x, y, z, n, y0, y1, st: n[2] > 0.3 and z > 0.2 and abs(x) < 0.07 and y0 < y < y1 and (y % st) < st * 0.3
 neck = lambda x, y, z: y > 5.45 and (x * x + (z - 0.2) ** 2) ** 0.5 < 1.15
 front = lambda x, y, z, n: n[2] > 0.3 and z > 0.2
 sleeve = lambda v: bone[v].startswith('lowerarm') or bone[v].startswith('upperarm')
 
 # ---- doktor: beyaz önlük (diz üstü), altta açık mavi forma, koyu pantolon ----
-DOC = {'coat': (238, 238, 240), 'scrub': (120, 175, 205), 'plk': (196, 196, 202), 'trs': (52, 62, 84)}
+DOC = {'pkt': (214, 214, 220), 'coat': (238, 238, 240), 'scrub': (120, 175, 205), 'plk': (196, 196, 202), 'trs': (52, 62, 84)}
 HEM = -3.7
 def doc_off(v, x, y, z, n):
     if y > HEM: return 0.20 + 0.45 * smooth((-0.4 - y) / 3.3) if y < -0.4 else 0.20
     return 0.15
 def doc_col(v, x, y, z, n):
     if y <= HEM: return 'trs' if not (-4.35 < y < -4.2) else 'plk'
+    if box(x, y, z, n, 0.55, 1.3, 3.0, 3.7) or box(x, y, z, n, 0.9, 1.7, -0.1, 0.8): return 'pkt'   # göğüs ve kalça cepleri
     if front(x, y, z, n):
         if y > 3.9 and abs(x) < 0.62 * (y - 3.9) / 1.7: return 'scrub'
         if y <= 3.9 and abs(x) < 0.22:                                   # önlük önü açık: içte forma, belden aşağı pantolon
@@ -107,13 +112,15 @@ def doc_col(v, x, y, z, n):
     return 'coat'
 
 # ---- polis: açık mavi gömlek, lacivert pantolon, siyah kemer, kravat, apolet ----
-POL = {'shirt': (104, 144, 198), 'navy': (24, 32, 58), 'belt': (14, 14, 18), 'gold': (222, 184, 70)}
+POL = {'shirt': (104, 144, 198), 'navy': (24, 32, 58), 'belt': (14, 14, 18), 'gold': (222, 184, 70), 'pkt': (78, 114, 168), 'btn': (196, 198, 204)}
 def pol_off(v, x, y, z, n): return 0.14 if y > 1.3 else 0.17
 def pol_col(v, x, y, z, n):
     if 1.0 < y < 1.5: return 'belt'
     if y <= 1.0: return 'navy'
     if neck(x, y, z): return 'navy'
     if front(x, y, z, n) and abs(x) < 0.16 and 3.3 < y: return 'navy'
+    if btn_line(x, y, z, n, 1.5, 3.2, 0.8): return 'btn'
+    if box(x, y, z, n, 0.45, 1.25, 2.7, 3.5) and not (0.7 < x < 1.15 and 3.1 < y < 3.6): return 'pkt'   # göğüs cepleri
     if y > 5.0 and 1.5 < abs(x) < 2.2 and n[1] > 0.7: return 'navy'                      # apolet (dar)
     if front(x, y, z, n) and 0.7 < x < 1.15 and 3.1 < y < 3.6: return 'gold'            # rozet
     return 'shirt'
@@ -142,18 +149,21 @@ def nur_col(v, x, y, z, n):
     return 'top'
 
 # ---- öğretmen: gri-mavi blazer, beyaz bluz, koyu pantolon ----
-TCH = {'blz': (88, 100, 124), 'blouse': (236, 236, 238), 'trs': (58, 58, 66)}
+TCH = {'btn': (190, 190, 198), 'pkt': (74, 86, 108), 'blz': (88, 100, 124), 'blouse': (236, 236, 238), 'trs': (58, 58, 66)}
 def tch_off(v, x, y, z, n): return 0.20 if y > -0.1 else 0.16
 def tch_col(v, x, y, z, n):
     if y <= -0.1: return 'trs'
+    if btn_line(x, y, z, n, 1.0, 2.8, 0.9): return 'btn'
+    if box(x, y, z, n, 0.8, 1.6, 0.0, 0.5): return 'pkt'
     if front(x, y, z, n) and y > 3.2 and abs(x) < 0.5 * (y - 3.2) / 2.2: return 'blouse'
     return 'blz'
 
 # ---- tamirci: mavi tulum (kadın ve erkek) ----
-MEC = {'cov': (46, 92, 150), 'dark': (30, 62, 112), 'zip': (200, 200, 205)}
+MEC = {'pkt': (36, 74, 124), 'cov': (46, 92, 150), 'dark': (30, 62, 112), 'zip': (200, 200, 205)}
 def mec_off(v, x, y, z, n): return 0.20
 def mec_col(v, x, y, z, n):
     if neck(x, y, z): return 'dark'
+    if box(x, y, z, n, 0.5, 1.25, 3.0, 3.8): return 'pkt'
     if front(x, y, z, n) and abs(x) < 0.06 and y > 0.0: return 'zip'
     if 1.2 < y < 1.6: return 'dark'
     if bone[v].startswith('lowerarm') and y < 3.0: return 'dark'
@@ -161,9 +171,10 @@ def mec_col(v, x, y, z, n):
     return 'cov'
 
 # ---- inşaat işçisi: turuncu tulum, gri yansıtıcı şeritler ----
-CON = {'cov': (232, 112, 22), 'refl': (196, 198, 204), 'dark': (170, 78, 14)}
+CON = {'pkt': (200, 92, 16), 'cov': (232, 112, 22), 'refl': (196, 198, 204), 'dark': (170, 78, 14)}
 def con_col(v, x, y, z, n):
     if neck(x, y, z): return 'dark'
+    if box(x, y, z, n, 1.0, 1.7, 0.0, 0.9): return 'pkt'
     if front(x, y, z, n) and y > 1.3 and 0.45 < abs(x) < 0.85: return 'refl'          # askı şeritleri
     if 2.3 < y < 2.7 and abs(x) < 1.9 and not sleeve(v): return 'refl'                   # göğüs bandı
     if bone[v].startswith('lowerarm') and 3.1 < y < 3.45: return 'refl'                  # kol bandı
@@ -180,16 +191,18 @@ def wai_col(v, x, y, z, n):
     if y <= 1.3: return 'trs'
     if neck(x, y, z) and front(x, y, z, n): return 'bow'
     if sleeve(v) or y > 5.0: return 'shirt'
+    if btn_line(x, y, z, n, 1.4, 3.6, 0.7): return 'btn'
     if front(x, y, z, n) and y > 3.0 and abs(x) < 0.75 * (y - 3.0) / 2.0: return 'shirt'   # yelek V açıklığı
     return 'vest'
 
 # ---- çiftçi: kareli gömlek + kot salopet ----
-FAR = {'den': (52, 92, 150), 'dden': (36, 68, 116), 'red': (190, 60, 52), 'red2': (150, 38, 34), 'btn': (214, 190, 90)}
+FAR = {'pkt': (38, 70, 120), 'den': (52, 92, 150), 'dden': (36, 68, 116), 'red': (190, 60, 52), 'red2': (150, 38, 34), 'btn': (214, 190, 90)}
 def far_off(v, x, y, z, n):
     if y <= 1.3: return 0.18
     return 0.16 if sleeve(v) else 0.2
 def far_col(v, x, y, z, n):
     if y <= 1.3: return 'dden' if (-4.45 < y < -4.25) else 'den'                        # pantolon (dizde dikiş izi)
+    if box(x, y, z, n, 0.0, 0.5, 2.0, 2.9): return 'pkt'
     bib = abs(x) < 1.1 and y < 3.9 and front(x, y, z, n)
     strap = 0.5 < abs(x) < 1.0 and 3.8 <= y < 5.5 and not sleeve(v) and (n[2] > 0.2 or n[2] < -0.2)
     if bib or strap:
@@ -221,7 +234,7 @@ def hat_off_dome(th, front_visor=0.0):
         return o
     return f
 # polis kepi: lacivert, siyah siperlik, siyah bant, altın rozet
-CAPP = {'navy': (24, 32, 58), 'blk': (12, 12, 14), 'gold': (222, 184, 70)}
+CAPP = {'navy': (24, 32, 58), 'blk': (12, 12, 14), 'gold': (222, 184, 70), 'pkt': (78, 114, 168), 'btn': (196, 198, 204)}
 def cap_col(v, x, y, z, n):
     if y < 7.78: return 'blk'
     if front(x, y, z, n) and abs(x) < 0.28 and 7.8 < y < 8.15: return 'gold'
