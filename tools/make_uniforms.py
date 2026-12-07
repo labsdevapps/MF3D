@@ -99,8 +99,10 @@ sleeve = lambda v: bone[v].startswith('lowerarm') or bone[v].startswith('upperar
 DOC = {'pkt': (214, 214, 220), 'coat': (238, 238, 240), 'scrub': (120, 175, 205), 'plk': (196, 196, 202), 'trs': (52, 62, 84)}
 HEM = -3.7
 def doc_off(v, x, y, z, n):
-    if y > HEM: return 0.20 + 0.45 * smooth((-0.4 - y) / 3.3) if y < -0.4 else 0.20
-    return 0.15
+    # Önceki 0.65 birimlik alt etek ofseti doktor önlüğünü çadır gibi şişiriyordu.
+    # Kontrollü 0.14-0.20 boşluk: göğüs/kalça silüetini korur, gövdeye gömülmeyi azaltır.
+    if y > HEM: return 0.16 + 0.04 * smooth((-0.4 - y) / 3.3) if y < -0.4 else 0.16
+    return 0.14
 def doc_col(v, x, y, z, n):
     if y <= HEM: return 'trs' if not (-4.35 < y < -4.2) else 'plk'
     if box(x, y, z, n, 0.55, 1.3, 3.0, 3.7) or box(x, y, z, n, 0.9, 1.7, -0.1, 0.8): return 'pkt'   # göğüs ve kalça cepleri
