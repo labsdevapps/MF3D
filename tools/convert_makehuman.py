@@ -67,7 +67,7 @@ for _f in _glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'h
 # giysiler (tools/clothes/<ad>/): her klasör bir .mhclo + .obj + *_diffuse.png
 CLO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'clothes')
 # Mesleki giysiler (elvs_*, punkduck_*) listenin sonuna: mevcut sıra ve varsayılan seçim değişmesin
-CLOTH_DIRS = sorted(_glob.glob(os.path.join(CLO_DIR, '*')), key=lambda d: (os.path.basename(d).startswith(('elvs_', 'punkduck_')), os.path.basename(d)))
+CLOTH_DIRS = sorted(_glob.glob(os.path.join(CLO_DIR, '*')), key=lambda d: (os.path.basename(d).startswith(('elvs_', 'punkduck_', 'uniform_')), os.path.basename(d)))
 CLOTH_IDS = set()
 for _d in CLOTH_DIRS: CLOTH_IDS |= {i for r in read_mhclo(_glob.glob(os.path.join(_d, '*.mhclo'))[0])[1] for i in r[0]}
 # kas gövdeleri (tools/bodies/<ad>/): .proxy (taban modele referans) + .obj (kendi UV'leri)
@@ -450,6 +450,7 @@ def read_delete(path):
     return sorted(v for v in out if v < nBody)
 FEMALE_ONLY = ('toigo_halter_dress', 'toigo_shift_dress', 'toigo_dress_with_tiered', 'toigo_bodice_dress', 'toigo_keyhole', 'toigo_camisole', 'toigo_strapless', 'toigo_cut_out', 'aethelraed_flapper')
 def cloth_meta(name):
+    if name.startswith('uniform_'): return 'suit', 'unisex'   # tools/make_uniforms.py ile üretilen mesleki üniformalar
     if 'shoes' in name: kind = 'shoes'
     elif 'fedora' in name: kind = 'hat'
     elif any(w in name for w in ('pants', 'shorts', 'jeans')): kind = 'pants'

@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Mesleki üniformaları (doktor, polis, aşçı) MakeHuman gövde ağından üretir.
+
+Giysi = gövde köşelerinin normal yönünde kaydırılmış kopyası. Her giysi köşesi tek bir gövde köşesine
+bağlıdır (.mhclo), bu yüzden gövdenin tüm ayarlarıyla (boy, kilo, cinsiyet...) birlikte şekil alır.
+Renkler köşe başınadır: palette.png içindeki bir kareyi gösteren UV ile verilir.
+
+Kullanım:  python3 tools/make_uniforms.py mh/makehuman/data
+Çıktı:     tools/clothes/uniform_*/   (sonra convert_makehuman.py çalıştırılır)
+"""
+import sys, os, json
+import numpy as np
+from PIL import Image
+
+src = sys.argv[1]
+HERE = os.path.dirname(os.path.abspath(__file__))
+V, faces, g = [], [], None
+for l in open(os.path.join(src, '3dobjs/base.obj')):
+    p = l.split()
+    if not p: continue
+    if p[0] == 'v': V.append(tuple(map(float, p[1:4])))
+    elif p[0] == 'g': g = p[1]
+    elif p[0] == 'f' and g == 'body': faces.append([int(x.split('/')[0]) - 1 for x in p[1:]])
+nB = max(v for f in faces for v in f) + 1
+P = np.array(V[:nB])
+wt = json.load(open(os.path.join(src, 'rigs/default_weights.mhw')))['weights']
+best = [(0.0, '')] * nB
+for n, lst in wt.items():
+    for v, w in lst:
+        if v < nB and w > best[v][0]: best[v] = (w, n)
+bone = [b[1].split('.')[0] for b in best]
+
+# vertex normals
+N = np.zeros((nB, 3))
+for f in faces:
+    a, b, c = P[f[0]], P[f[1]], P[f[2]]
+    n = np.cross(b - a, c - a)
+    for v in f: N[v] += n
+N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+if N[:, 2][np.argmax(P[:, 2])] < 0: N = -N   # dışa baksın
+
+TOP = {'spine01', 'spine02', 'spine03', 'spine04', 'breast', 'clavicle', 'shoulder01', 'upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02'}
+BOT = {'spine05', 'pelvis', 'upperleg01', 'upperleg02', 'lowerleg01', 'lowerleg02'}
+sel = np.array([(bone[v] in TOP and P[v, 1] < 5.95) or bone[v] in BOT for v in range(nB)])
+# komşu çoğunluğuyla küçük delikleri kapat
+nbr = [set() for _ in range(nB)]
+for f in faces:
+    for i in range(4): nbr[f[i]] |= {f[(i + 1) % 4], f[(i + 3) % 4]}
+BAD = ('head', 'jaw', 'foot', 'toe', 'finger', 'metacarpal', 'wrist', 'neck', 'levator', 'oris', 'orb', 'oculi', 'ris')
+for _ in range(3):
+    add = [v for v in range(nB) if not sel[v] and not bone[v].startswith(BAD) and P[v, 1] < 5.9 and P[v, 1] > -7.3
+           and sum(sel[u] for u in nbr[v]) >= 3]
+    for v in add: sel[v] = True
+
+def smooth(t): t = np.clip(t, 0, 1); return t * t * (3 - 2 * t)
+
+def outfit(name, off_fn, col_fn, palette):
+    idx = [v for v in range(nB) if sel[v]]
+    new = {v: i for i, v in enumerate(idx)}
+    fs = [f for f in faces if all(sel[v] for v in f)]
+    folder = os.path.join(HERE, 'clothes', name); os.makedirs(folder, exist_ok=True)
+    pal = list(palette.values()); pidx = {k: i for i, k in enumerate(palette)}
+    img = Image.new('RGB', (8, 8), (128, 128, 128))
+    for i, c in enumerate(pal): img.putpixel((i % 8, i // 8), tuple(c))
+    img.save(os.path.join(folder, 'palette.png'))
+    rows, objv, vts = [], [], []
+    for v in idx:
+        x, y, z = P[v]; nrm = N[v]
+        off = off_fn(v, x, y, z, nrm)
+        o = nrm * off
+        objv.append(P[v] + o)
+        rows.append('%d %d %d 1.000000 0.000000 0.000000 %.6f %.6f %.6f' % (v, v, v, o[0], o[1], o[2]))
+        k = pidx[col_fn(v, x, y, z, nrm)]
+        vts.append(((k % 8 + 0.5) / 8, 1 - (k // 8 + 0.5) / 8))
+    with open(os.path.join(folder, name + '.obj'), 'w') as fo:
+        fo.write('# ' + name + ' (make_uniforms.py)\n')
+        for p in objv: fo.write('v %.5f %.5f %.5f\n' % tuple(p))
+        for t in vts: fo.write('vt %.4f %.4f\n' % t)
+        for f in fs: fo.write('f ' + ' '.join('%d/%d' % (new[v] + 1, new[v] + 1) for v in f) + '\n')
+    sc = [l for l in open(os.path.join(HERE, 'mouth/teeth_base/teeth_base.mhclo')) if l.split()[:1] in (['x_scale'], ['y_scale'], ['z_scale'])]
+    with open(os.path.join(folder, name + '.mhclo'), 'w') as fo:
+        fo.write('# Üretilmiş giysi (tools/make_uniforms.py), CC0\nname %s\nobj_file %s.obj\nmaterial %s.mhmat\nz_depth 52\n' % (name, name, name))
+        fo.writelines(sc)
+        fo.write('verts 0\n' + '\n'.join(rows) + '\n')
+    open(os.path.join(folder, name + '.mhmat'), 'w').write('name %s\ndiffuseTexture palette.png\n' % name)
+    print(name, len(idx), 'köşe', len(fs), 'dörtgen')
+    return idx, fs, np.array(objv), np.array([pal[pidx[col_fn(v, *P[v], N[v])]] for v in idx])
+
+neck = lambda x, y, z: y > 5.45 and (x * x + (z - 0.2) ** 2) ** 0.5 < 1.15
+front = lambda x, y, z, n: n[2] > 0.3 and z > 0.2
+sleeve = lambda v: bone[v].startswith('lowerarm') or bone[v].startswith('upperarm')
+
+# ---- doktor: beyaz önlük (diz üstü), altta açık mavi forma, koyu pantolon ----
+DOC = {'coat': (238, 238, 240), 'scrub': (120, 175, 205), 'plk': (196, 196, 202), 'trs': (52, 62, 84)}
+HEM = -3.7
+def doc_off(v, x, y, z, n):
+    if y > HEM: return 0.20 + 0.45 * smooth((-0.4 - y) / 3.3) if y < -0.4 else 0.20
+    return 0.15
+def doc_col(v, x, y, z, n):
+    if y <= HEM: return 'trs'
+    if front(x, y, z, n):
+        if y > 3.9 and abs(x) < 0.62 * (y - 3.9) / 1.7: return 'scrub'
+        if abs(x) < 0.07 and y <= 3.9: return 'plk'
+    return 'coat'
+
+# ---- polis: açık mavi gömlek, lacivert pantolon, siyah kemer, kravat, apolet ----
+POL = {'shirt': (104, 144, 198), 'navy': (24, 32, 58), 'belt': (14, 14, 18)}
+def pol_off(v, x, y, z, n): return 0.14 if y > 1.3 else 0.17
+def pol_col(v, x, y, z, n):
+    if 1.0 < y < 1.5: return 'belt'
+    if y <= 1.0: return 'navy'
+    if neck(x, y, z): return 'navy'
+    if front(x, y, z, n) and abs(x) < 0.16 and 3.3 < y: return 'navy'
+    if y > 4.9 and 1.0 < abs(x) < 2.4 and n[1] > 0.4: return 'navy'
+    return 'shirt'
+
+# ---- aşçı: beyaz çift sıra düğmeli ceket, kırmızı boyun mendili, koyu pantolon ----
+CHF = {'jkt': (245, 245, 245), 'btn': (150, 150, 156), 'red': (190, 45, 45), 'trs': (68, 68, 74)}
+def chf_off(v, x, y, z, n):
+    if y > -1.0: return 0.24
+    return 0.17
+def chf_col(v, x, y, z, n):
+    if y <= -1.0: return 'trs'
+    if neck(x, y, z): return 'red'
+    if front(x, y, z, n) and 0.1 < y < 5.2 and abs(abs(x) - 0.5) < 0.1 and (y % 0.9) < 0.3: return 'btn'
+    return 'jkt'
+
+res = {}
+res['doctor'] = outfit('uniform_doctor', doc_off, doc_col, DOC)
+res['police'] = outfit('uniform_police', pol_off, pol_col, POL)
+res['chef'] = outfit('uniform_chef', chf_off, chf_col, CHF)
+
+# önizleme (ön ve yan, düz gölgeli)
+if len(sys.argv) > 2:
+    from PIL import ImageDraw
+    for key, (idx, fs, pos, cols) in res.items():
+        new = {v: i for i, v in enumerate(idx)}
+        W = 420; im = Image.new('RGB', (W * 2, 700), (60, 66, 76)); d = ImageDraw.Draw(im)
+        for view in (0, 1):
+            ox = view * W + W // 2
+            polys = []
+            for f in fs:
+                q = pos[[new[v] for v in f]]
+                nn = np.cross(q[1] - q[0], q[2] - q[0]); nn /= (np.linalg.norm(nn) + 1e-9)
+                axis = np.array([0, 0, 1.0]) if view == 0 else np.array([1.0, 0, 0])
+                if nn @ axis < 0: nn = -nn
+                depth = (q @ axis).mean()
+                c = cols[[new[v] for v in f]].mean(0) * (0.55 + 0.45 * abs(nn @ axis))
+                pts = [((ox + (p[0] if view == 0 else -p[2]) * 36), 650 - (p[1] + 8.5) * 36) for p in q]
+                polys.append((depth, pts, tuple(int(max(0, min(255, k))) for k in c)))
+            for depth, pts, c in sorted(polys, key=lambda t: t[0]): d.polygon(pts, fill=c)
+        im.save('/tmp/prev_%s.png' % key)
