@@ -25,6 +25,8 @@ const ROLES = [
   { name: 'İnşaat işçisi', icon: '👷', age: [22, 55], kadin: F2, erkek: MW, color: BROWN, hazir: [], muscle: 68 }
 ];
 
+// Küçük resim dosyaları: roles/<meslek>_<kadin|erkek>.jpg (örnek görünüm; her üretimde kişi değişir)
+const slug = s => s.toLocaleLowerCase('tr').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/[^a-z]+/g, '_');
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 let busy = false;
 
@@ -62,7 +64,10 @@ for (const role of ROLES) {
   }
   row.append(title);
   for (const [sex, sign, label] of [['kadin', '♀', 'Kadın'], ['erkek', '♂', 'Erkek']]) {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = sign;
+    const b = document.createElement('button'); b.type = 'button';
+    const img = document.createElement('img'); img.src = `roles/${slug(role.name)}_${sex}.jpg`; img.alt = '';
+    const tag = document.createElement('span'); tag.textContent = sign;
+    b.append(img, tag);
     b.setAttribute('aria-label', role.name + ' ' + label); b.title = label;
     b.onclick = () => create(role, sex);
     row.append(b);
