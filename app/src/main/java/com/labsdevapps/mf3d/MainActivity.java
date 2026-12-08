@@ -20,6 +20,13 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import android.os.Bundle;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.view.View;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -36,7 +43,27 @@ public class MainActivity extends Activity {
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
         web = new WebView(this);
-        setContentView(web);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#1c2128"));
+        root.addView(web);
+        // Android 15+ uygulamayı kenardan kenara çizer: sistem çubukları, çentik ve klavye kadar boşluk bırakılır
+        if (Build.VERSION.SDK_INT >= 35) {
+            root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
+                    Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                    v.setPadding(i.left, i.top, i.right, i.bottom);
+                    return WindowInsets.CONSUMED;
+                }
+            });
+        }
+        setContentView(root);
+        // Android 13+ geri hareketi: hedef 36 ve üstünde onBackPressed çağrılmaz
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                new OnBackInvokedCallback() {
+                    @Override public void onBackInvoked() { handleBack(); }
+                });
+        }
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);   // kaydedilen karakterler için localStorage
@@ -53,7 +80,12 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        handleBack();   // Android 12 ve altı
+    }
+
+    private void handleBack() {
         // Menü açıksa geri tuşu önce menüyü kapatır; kapalıysa uygulamadan çıkar
         web.evaluateJavascript("(function(){var b=document.getElementById('menuBtn');if(b&&b.getAttribute('aria-expanded')==='true'){document.getElementById('menuClose').click();return 'k';}return 'c';})()",
             new android.webkit.ValueCallback<String>() {
