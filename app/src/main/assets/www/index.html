@@ -104,7 +104,11 @@ select.chipped{display:none}
 #drawer.drag{transition:none}
 #drawer header{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 12px 18px;border-bottom:1px solid #323a45;font-size:16px;font-weight:600}
 #menuClose{width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--mut);font-size:20px}
-#credits{margin:18px 2px 4px;font-size:11px;line-height:1.4;color:var(--mut);text-align:center}
+#about{flex:none;border-top:1px solid #323a45;padding:8px 12px}
+#aboutText{max-height:45vh;overflow-y:auto;overscroll-behavior:contain;margin:0 0 8px;font-size:12px;line-height:1.5;color:var(--mut);user-select:text}
+#aboutText p{margin:0 0 8px;overflow-wrap:anywhere}
+#aboutText b{color:var(--fg)}
+#aboutBtn{width:100%;padding:11px;border:1px solid #3a424d;border-radius:10px;background:none;color:var(--fg);font-size:14px}
 #menuBody{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px}
 /* --- Kaydedilen karakterler --- */
 #saveChar{display:grid;place-items:center}
@@ -216,7 +220,17 @@ span.thumb{display:grid;place-items:center;font-size:24px}
     <div id="savedList"></div>
     </div>
     <div class="mpane" data-m="roles" id="roleList" hidden></div>
-    <p id="credits">Kıyafetler (kurtarma takımı, tulumlar, yarış tulumu, tenis elbisesi): Elvaerwyn, punkduck — makehumancommunity.org, CC BY. Doktor, polis ve aşçı kıyafetleri bu uygulama için üretildi.</p>
+  </div>
+  <div id="about">
+    <div id="aboutText" hidden>
+      <p><b>MF3D</b><br>3B insan karakteri oluşturma ve GLB/GLTF olarak dışa aktarma uygulaması.</p>
+      <p><b>Karakter verisi</b><br>MakeHuman (makehumancommunity.org), CC0.</p>
+      <p><b>Kıyafetler (CC BY)</b><br>Kurtarma ceketi ve pantolonu: Elvaerwyn, punkduck — CC BY 4.0<br>Erkek tulumu ve yarış tulumları: Elvaerwyn — CC BY<br>Tenis elbisesi: punkduck — CC BY 3.0<br>Kaynak: makehumancommunity.org</p>
+      <p>Bu kıyafetler uygulama için dönüştürülerek değiştirilmiştir (model biçimi ve doku renkleri).</p>
+      <p><b>Lisanslar</b><br>creativecommons.org/licenses/by/4.0/<br>creativecommons.org/licenses/by/3.0/</p>
+      <p><b>Yazılım</b><br>three.js — © Three.js Authors, MIT lisansı.</p>
+    </div>
+    <button type="button" id="aboutBtn" aria-expanded="false" aria-controls="aboutText">ⓘ Hakkında</button>
   </div>
 </aside>
 <div id="toast" hidden></div>
@@ -234,6 +248,10 @@ span.thumb{display:grid;place-items:center;font-size:24px}
     btn.setAttribute('aria-expanded', on);
   };
   btn.onclick = () => setOpen(true);
+  el('aboutBtn').onclick = () => {
+    const text = el('aboutText'); text.hidden = !text.hidden;
+    el('aboutBtn').setAttribute('aria-expanded', !text.hidden);
+  };
   el('menuClose').onclick = shade.onclick = () => setOpen(false);
   // Sola kaydırınca kapanır; menü parmağı takip eder
   let x0 = null, y0 = 0, dx = 0, t0 = 0, dragging = false;
