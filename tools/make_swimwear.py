@@ -65,6 +65,18 @@ def soft(b, it=4):
         acc = np.zeros(nB); np.add.at(acc, _ea[:, 0], f[_ea[:, 1]])
         f = 0.5 * f + 0.5 * acc / np.maximum(_deg, 1)
     return f
+BUSTW = smooth((Y - 3.2) / 0.3) * smooth((5.1 - Y) / 0.4) * smooth((1.7 - AX) / 0.3) * smooth((N[:, 2] + 0.1) / 0.3)   # ön göğüs bölgesi
+def surface(off_fn):
+    """giysi yüzeyi = gövde + normal ofseti; göğüs bölgesinde yumuşatılır (uç/çıkıntı görünmesin), gövdenin 0.03 üstünde kalır"""
+    off = np.array([off_fn(v) for v in range(nB)])
+    Q = P + N * off[:, None]; Qs = Q.copy()
+    for _ in range(20):
+        acc = np.zeros((nB, 3))
+        for c in range(3): np.add.at(acc[:, c], _ea[:, 0], Qs[_ea[:, 1], c])
+        Qs = 0.5 * Qs + 0.5 * acc / np.maximum(_deg, 1)[:, None]
+    w = BUSTW[:, None]; Qf = Q + w * (Qs - Q)
+    lift = np.maximum(0, (((P + N * 0.03) - Qf) * N).sum(1))
+    return Qf + N * (lift * BUSTW)[:, None]
 def mn(*a): return np.minimum.reduce([np.asarray(x, float) * np.ones(nB) for x in a])
 def mx(*a): return np.maximum.reduce([np.asarray(x, float) * np.ones(nB) for x in a])
 
@@ -115,15 +127,15 @@ class Builder:
     def clip(self, f, off_fn, col_fn, edge=None):
         """f > 0 içindeki gövde yüzlerini al; f = 0 çizgisini kesen yüzleri o çizgide kırp (kesim köşeleri kenar boyunca eşit aralıklı olmaz ama çizgi düz kalır)."""
         cut = {}
+        Qf = surface(off_fn)
         def bv(v):
             if v not in self.bmap:
-                self.bmap[v] = len(self.items); self.items.append((v, N[v] * off_fn(v), col_fn(v)))
+                self.bmap[v] = len(self.items); self.items.append((v, Qf[v] - P[v], col_fn(v)))
             return self.bmap[v]
         def cv(a, b):                      # a içeride, b dışarıda
             if (a, b) not in cut:
                 t = f[a] / (f[a] - f[b])
-                n = N[a] + t * (N[b] - N[a]); n = n / max(np.linalg.norm(n), 1e-9)
-                pos = P[a] + t * (P[b] - P[a]) + n * off_fn(a)
+                pos = Qf[a] + t * (Qf[b] - Qf[a])
                 ref = a if t < 0.5 else b
                 cut[(a, b)] = len(self.items); self.items.append((ref, pos - P[ref], edge or col_fn(a)))
             return cut[(a, b)]
@@ -185,7 +197,11 @@ FR = N[:, 2] >= 0                       # ön yüz köşeleri
 # ---- ortak alanlar ----
 FRN = N[:, 2]
 bk = smooth((-FRN + 0.1) / 0.6)                     # 0 ön, 1 arka (normalin z bileşeninden)
-okS, strS = soft(OK), soft(STR)
+okS, strS = soft(OK), soft(~ishead)                 # askı: kemik değil konum belirler (delik/yırtık olmasın)
+_t = (Y > 4.0) & (Y < 5.5) & (AX < 1.0); zc = Z[_t].mean()
+fz = smooth((Z - zc) / 1.0 + 0.5)                   # 0 arka, 1 ön (konumdan, kenarda sıçramasın)
+_h = (Y > -0.5) & (Y < 1.5) & (AX < 2.2) & ~isarm; zh = (Z[_h].max() + Z[_h].min()) / 2; hh = (Z[_h].max() - Z[_h].min()) / 2
+bkz = smooth((zh + 0.15 * hh - Z) / (1.5 * hh) + 0.5)   # kalçada ön 0 -> arka 1; bel çizgisi yanlardan düz çapraz yükselir
 LEGOK = ~isarm & ~ishead & ~isfoot & (AX < 2.7)     # uyluk + diz altı dahil (şort, tayt)
 legS = soft(LEGOK)
 hand = np.array([b.startswith(('finger', 'metacarpal')) for b in bone])
@@ -204,8 +220,8 @@ def bikini():
     cup_top = 4.9 - 1.0 * smooth((AX - 0.45) / 0.85)                    # üçgen kap: iç üstte uçlu, dışa doğru iner
     f_cup = mn(okS, FRN * 3, AX - 0.3, 1.35 - AX, Y - 3.5, cup_top - Y)
     f_band = mn(okS, Y - 3.1, 3.5 - Y, 1.5 - AX)                        # göğüs altı bant
-    f_strap = mn(strS, AX - 0.45, 1.0 - AX, 5.8 - Y, Y - (3.4 + 1.4 * smooth((FRN + 0.2) / 0.4)))    # omuz askısı
-    top_e = 0.8 - 0.3 * smooth(1 - AX / 1.0) + 1.0 * bk                 # alt: arkada bel çizgisi yükselir (popo çatalı örtülür)
+    f_strap = mn(strS, AX - 0.45, 1.0 - AX, 5.8 - Y, Y - (3.4 + 1.1 * fz))    # omuz askısı
+    top_e = 0.8 - 0.3 * smooth(1 - AX / 1.0) + 1.0 * bkz                # alt: arkada bel çizgisi yükselir (popo çatalı örtülür)
     hip_cut = -0.6 + 0.85 * smooth(AX / 1.7)                            # bacak kesimi: ortada alçak, yanlarda yüksek
     f_bot = mn(okS, Y - hip_cut, top_e - Y, Y + 1.0)
     return make('adult_bikini', [f_cup, f_band, f_strap, f_bot], BIK, lambda v: 0.13 if Y[v] > 2 else 0.14,
@@ -221,14 +237,14 @@ def swimsuit():
     top = top_front * (1 - bk) + top_back * bk
     top = top - 1.4 * smooth((AX - 1.0) / 0.3)
     f_m = mn(okS, top - Y, Y - hip_cut, 1.75 - AX)
-    f_s = mn(strS, AX - 0.45, 1.0 - AX, 5.8 - Y, Y - (4.0 + 0.6 * smooth((FRN + 0.2) / 0.4)))        # omuz askısı
+    f_s = mn(strS, AX - 0.45, 1.0 - AX, 5.8 - Y, Y - (4.0 + 0.5 * fz))        # omuz askısı
     return make('adult_swimsuit', [f_m, f_s], SWF, 0.13,
                 lambda v, f: 'dark' if 2.75 < Y[v] < 3.05 else 'main')
 
 # ====== erkek mayo (şort) ======
 SWM = {'main': (24, 124, 156), 'trim': (240, 244, 246), 'band': (18, 84, 108)}
 def trunks():
-    top_e = 1.0 + 0.7 * bk
+    top_e = 1.0 + 0.7 * bkz
     f = mn(okS, top_e - Y, Y + 2.75, 2.1 - AX)
     return make('adult_trunks', [f], SWM, 0.15,
                 lambda v, ff: 'band' if Y[v] > top_e[v] - 0.35 else ('trim' if Y[v] < -2.55 else 'main'))
@@ -280,7 +296,7 @@ def tankini():
     hem = 1.1 - 0.2 * smooth(AX / 1.5)
     f_t = mn(okS, top - Y, Y - hem, 1.75 - AX)
     f_s = mn(strS, AX - 0.45, 1.15 - AX, 5.8 - Y, Y - 4.6)
-    top_e = 1.35 + 1.0 * bk; hip_cut = -0.7 + 0.9 * smooth(AX / 1.7)
+    top_e = 1.35 + 1.0 * bkz; hip_cut = -0.7 + 0.9 * smooth(AX / 1.7)
     f_b = mn(okS, Y - hip_cut, top_e - Y, Y + 1.1)
     b = Builder()
     b.clip(f_b, lambda v: 0.12, lambda v: 'dark')                   # altı: üstün altında kalır
@@ -293,10 +309,10 @@ SPS = {'main': (232, 92, 70), 'trim': (250, 244, 236), 'short': (30, 52, 96), 'b
 def swim_set():
     top = (4.95 - 0.3 * smooth(1 - AX / 0.9)) - 1.3 * smooth((AX - 1.05) / 0.25)
     f_t = mn(okS, top - Y, Y - 3.1, 1.7 - AX)
-    f_s = mn(strS, AX - 0.5, 1.1 - AX, 5.8 - Y, Y - (4.0 + 0.8 * smooth((FRN + 0.2) / 0.4)))
-    f_sh = mn(legS, 1.05 + 0.8 * bk - Y, Y + 2.3, 2.4 - AX)
+    f_s = mn(strS, AX - 0.5, 1.1 - AX, 5.8 - Y, Y - (4.0 + 0.6 * fz))
+    f_sh = mn(legS, 1.05 + 0.8 * bkz - Y, Y + 2.3, 2.4 - AX)
     b = Builder()
-    b.clip(f_sh, lambda v: 0.16, lambda v: 'band' if Y[v] > 0.7 + 0.8 * bk[v] - 0.3 else 'short')
+    b.clip(f_sh, lambda v: 0.16, lambda v: 'band' if Y[v] > 0.7 + 0.8 * bkz[v] - 0.3 else 'short')
     b.bmap = {}
     b.clip(mx(f_t, f_s), lambda v: 0.14, lambda v: 'main')
     return emit('adult_swim_set', b, SPS)
@@ -312,7 +328,7 @@ def burkini():
 # ====== UZUN DENİZ ŞORTU (erkek) ======
 BRD = {'main': (232, 130, 40), 'trim': (250, 244, 236), 'band': (28, 40, 80), 'stripe': (28, 40, 80)}
 def boardshorts():
-    top_e = 1.0 + 0.7 * bk
+    top_e = 1.0 + 0.7 * bkz
     f = mn(legS, top_e - Y, Y + 4.1, 2.6 - AX)
     return make('adult_boardshorts', [f], BRD, 0.17,
                 lambda v, ff: 'band' if Y[v] > top_e[v] - 0.35 else ('stripe' if Y[v] < -3.65 else 'main'))
@@ -322,7 +338,7 @@ SSH = {'main': (36, 150, 200), 'trim': (240, 244, 246), 'short': (28, 40, 80), '
 def swim_shirt():
     sleeve = np.where(isarm, 1.8 - s_arm, 9.0)
     f_t = mn(covS, sleeve, Y - 0.55, 9.0 - 0 * Y)
-    top_e = 1.0 + 0.7 * bk
+    top_e = 1.0 + 0.7 * bkz
     f_sh = mn(legS, top_e - Y, Y + 3.3, 2.5 - AX)
     b = Builder()
     b.clip(f_sh, lambda v: 0.13, lambda v: 'band' if Y[v] > top_e[v] - 0.35 else 'short')
