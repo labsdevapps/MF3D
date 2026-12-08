@@ -206,12 +206,10 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     $('#exportGltf').onclick = () => doExport('gltf');
     /* panel yüksekliği ve sekmeler: js/ui.js */
     addEventListener('resize', syncInset);
-    // ---- Yazıyla karakter: hazır metin -> Claude/ChatGPT/Gemini -> JSON cevap -> uygulama ----
+    // ---- karakter ayarlarını uygulama (yazıdan ve rastgele üretim) ----
     const HAIR_C = { black: '#1c1613', darkbrown: '#3b2a20', brown: '#6a4630', red: '#8a3f1f', blond: '#c9a35a', gray: '#9a9893' };
     const BROW_C = { black: '#1c1613', darkbrown: '#3b2a20', brown: '#5a3d2b', blond: '#b08a4a', gray: '#8a8782' };
     const CLOTH_C = { original: '', white: '#f2f2f2', black: '#2a2a2e', gray: '#8d8f94', red: '#c0392b', pink: '#d96fa0', blue: '#2f6fb5', green: '#3f8f4f', yellow: '#e0b830', brown: '#7a5230' };
-    const GENDER_TR = { male: 'erkek', female: 'kadın', unisex: 'herkes' };
-    const clothList = kind => data.clothes.variants.filter(v => v.kind === kind).map(v => v.name + ' (' + (GENDER_TR[v.gender] || v.gender) + ': ' + (CLOTH_NAMES[v.name] || v.name) + ')').join(', ');
     // 18 yas alti karakterlere uygunsuz giysi engeli
 function minorSafe(o) {
   if (o.suit && o.suit !== 'none') o.pants = 'none';
@@ -264,59 +262,6 @@ function faceVary(f) {
   return out;
 }
 const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || {}).name || 'none';
-    const buildPrompt = wish => {
-      const faceEx = {}; for (const [k] of FACE) faceEx[k] = 0;
-      const example = { age: 35, gender: 100, weight: 50, muscle: 50, height: 100, race: 'eu', body: 'standard', eye: 'brown', hair: 'short01', hair_color: 'darkbrown', brow_color: 'darkbrown', face: faceEx, suit: firstCloth('suit'), suit_color: 'original', shoes: firstCloth('shoes'), shoes_color: 'black', hat: 'none', hat_color: 'original', pants: firstCloth('pants'), pants_color: 'original', not: '' };
-      return [
-        'Sen bir 3B insan karakter uygulaması için ayar üreten bir asistansın. Aşağıdaki kurallara ve alan listesine göre, mesajın EN ALTINDAKİ isteğe uygun karakter ayarlarını hazırla.',
-        '',
-        'KURALLAR:',
-        '- Cevap olarak SADECE tek bir JSON nesnesi yaz. Başka açıklama, başlık, selamlama veya yorum yazma.',
-        '- Markdown kullanma, ``` kod bloğu açma. Cevap doğrudan { karakteriyle başlasın ve } karakteriyle bitsin.',
-        '- Aşağıdaki tüm alanları doldur. İstekte belirtilmeyen alanları makul, ortalama değerlerle doldur (rastgele değil).',
-        '- Uygulamada olmayan bir şey istenirse (örneğin gözlük, sakal) en yakın seçeneği seç ve "not" alanına bir cümleyle neyin olmadığını yaz.',
-        '- Yalnızca aşağıda verilen değerleri kullan.',
-        '',
-        'ALANLAR:',
-        'age: yaş, 1-90 arası tam sayı',
-        'gender: 0 = kadın, 100 = erkek (0-100 arası tam sayı)',
-        'weight: kilo, 0 = çok zayıf, 50 = normal, 100 = çok kilolu',
-        'muscle: kas, 0 = çok zayıf yapılı, 50 = normal, 100 = çok kaslı',
-        'height: boy yüzdesi, 90-110 arası (100 = ortalama)',
-        'race: eu (Avrupalı), as (Asyalı), af (Afrikalı), mix (karışık)',
-        'body: standard veya muscle (muscle yalnızca belirgin kaslı bir gövde isteniyorsa)',
-        'eye: brown, hazel, amber, green, blue, gray, black',
-        'hair: none veya ' + data.hair.variants.filter(v => v.kind === 'hair').map(v => v.name + ' (' + (hairNames[v.name] || v.name) + ')').join(', '),
-        'hair_color: black, darkbrown, brown, red, blond, gray',
-        'brow_color: black, darkbrown, brown, blond, gray',
-        'face: şu 16 anahtarla -100 ile 100 arası sayılar (0 = ortalama; çoğu için -50 ile 50 arası yeterli): ' + FACE.map(([k, n]) => k + ' (' + n + ')').join(', '),
-        'suit: none veya ' + clothList('suit'),
-        'shoes: none veya ' + clothList('shoes'),
-        'hat: none veya ' + clothList('hat'),
-        'pants: ' + clothList('pants') + ' (alt giysi; ZORUNLU, none yazma)',
-        'Yaşı 18den küçük karakterlere (çocuk, bebek) askılı, straplez, tüp, dekolte, kesik, mayo, bodi gibi uygunsuz giysi seçme; sade ve yaşa uygun giysi seç.',
-        '(Erkek karakter için yalnızca erkek ve herkes giysilerini, kadın karakter için yalnızca kadın ve herkes giysilerini seç. Kıyafet belirtilmediyse suit için sade bir günlük takım, shoes için uygun bir ayakkabı seç, hat için none yaz.)',
-        'suit_color, shoes_color, hat_color, pants_color: original, black, gray, red, pink, blue, green, yellow, brown',
-        'not: kısa Türkçe not (yoksa boş metin)',
-        '',
-        'ÖRNEK ÇIKTI BİÇİMİ (yalnızca biçim içindir, değerleri isteğime göre değiştir):',
-        JSON.stringify(example),
-        '',
-        'ŞİMDİ YUKARIDAKİ KURALLARA GÖRE, AŞAĞIDAKİ İSTEK İÇİN SADECE JSON NESNESİNİ YAZ:',
-        'İSTEĞİM: ' + wish
-      ].join('\n');
-    };
-    const parseReply = t => {
-      const s = String(t || ''), a = s.indexOf('{'), b = s.lastIndexOf('}');
-      if (a < 0 || b <= a) throw new Error('Cevapta JSON bulunamadı');
-      const raw = s.slice(a, b + 1);
-      let o;
-      try { o = JSON.parse(raw); } catch (e) {
-        try { o = JSON.parse(raw.replace(/[\u201c\u201d]/g, '"')); } catch (e2) { throw new Error('Cevap okunamadı: yapay zekânın cevabının tamamını kopyala'); }
-      }
-      if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('Geçersiz cevap');
-      return o;
-    };
     const num = (v, lo, hi) => { const n = typeof v === 'string' ? parseFloat(v) : v; return typeof n === 'number' && isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
     const pick = (v, list) => { const s = typeof v === 'string' ? v.trim().toLowerCase() : ''; return list.includes(s) ? s : null; };
     const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
@@ -491,11 +436,7 @@ const firstCloth = kind => (data.clothes.variants.find(v => v.kind === kind) || 
       } catch (e) { toast('Karakter oluşturulamadı: ' + (e.message || e)); }
       finally { btn.disabled = false; }
     };
-    const bridge = window.AndroidBridge;
-    const AI_URL = { claude: 'https://claude.ai/new', chatgpt: 'https://chatgpt.com/', gemini: 'https://gemini.google.com/app' };
-    const copyTxt = async t => { try { if (bridge && bridge.copyText) return !!bridge.copyText(t); await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } };
-    const pasteTxt = async () => { try { if (bridge && bridge.pasteText) return String(bridge.pasteText() || ''); return await navigator.clipboard.readText(); } catch (e) { return ''; } };
-$('#applyChar').onclick = async () => {
+    $('#applyChar').onclick = async () => {
       const btn = $('#applyChar'), text = $('#wish').value.trim();
       if (!text) { toast('Önce istediğin karakteri yaz'); return; }
       const w = parseWish(text);
