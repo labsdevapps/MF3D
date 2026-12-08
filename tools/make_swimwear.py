@@ -66,17 +66,19 @@ def soft(b, it=4):
         f = 0.5 * f + 0.5 * acc / np.maximum(_deg, 1)
     return f
 BUSTW = smooth((Y - 3.2) / 0.3) * smooth((5.1 - Y) / 0.4) * smooth((1.7 - AX) / 0.3) * smooth((N[:, 2] + 0.1) / 0.3)   # ön göğüs bölgesi
-def surface(off_fn):
-    """giysi yüzeyi = gövde + normal ofseti; göğüs bölgesinde yumuşatılır (uç/çıkıntı görünmesin), gövdenin 0.03 üstünde kalır"""
-    off = np.array([off_fn(v) for v in range(nB)])
+def surface(off_fn, w=None, iters=20, clear=0.03):
+    """giysi yüzeyi = gövde + normal ofseti; w ağırlıklı bölgede yumuşatılır (göğüs ucu görünmesin; bol giysilerde her yerde),
+    gövdenin clear kadar üstünde kalır"""
+    off = np.array([off_fn(v) for v in range(nB)]) if callable(off_fn) else np.full(nB, float(off_fn))
+    wv = BUSTW if w is None else w
     Q = P + N * off[:, None]; Qs = Q.copy()
-    for _ in range(20):
+    for _ in range(iters):
         acc = np.zeros((nB, 3))
         for c in range(3): np.add.at(acc[:, c], _ea[:, 0], Qs[_ea[:, 1], c])
         Qs = 0.5 * Qs + 0.5 * acc / np.maximum(_deg, 1)[:, None]
-    w = BUSTW[:, None]; Qf = Q + w * (Qs - Q)
-    lift = np.maximum(0, (((P + N * 0.03) - Qf) * N).sum(1))
-    return Qf + N * (lift * BUSTW)[:, None]
+    Qf = Q + wv[:, None] * (Qs - Q)
+    lift = np.maximum(0, (((P + N * clear) - Qf) * N).sum(1))
+    return Qf + N * (lift * wv)[:, None]
 def mn(*a): return np.minimum.reduce([np.asarray(x, float) * np.ones(nB) for x in a])
 def mx(*a): return np.maximum.reduce([np.asarray(x, float) * np.ones(nB) for x in a])
 
@@ -124,10 +126,10 @@ class Builder:
             self.items.append((v, N[v] * off_fn(v), col_fn(v)))
         for f in faces:
             if all(v in self.bmap for v in f): self.tris.append([self.bmap[v] for v in f])
-    def clip(self, f, off_fn, col_fn, edge=None):
+    def clip(self, f, off_fn, col_fn, edge=None, Qf=None):
         """f > 0 içindeki gövde yüzlerini al; f = 0 çizgisini kesen yüzleri o çizgide kırp (kesim köşeleri kenar boyunca eşit aralıklı olmaz ama çizgi düz kalır)."""
         cut = {}
-        Qf = surface(off_fn)
+        if Qf is None: Qf = surface(off_fn)
         def bv(v):
             if v not in self.bmap:
                 self.bmap[v] = len(self.items); self.items.append((v, Qf[v] - P[v], col_fn(v)))
@@ -205,7 +207,7 @@ bkz = smooth((zh + 0.15 * hh - Z) / (1.5 * hh) + 0.5)   # kalçada ön 0 -> arka
 LEGOK = ~isarm & ~ishead & ~isfoot & (AX < 2.7)     # uyluk + diz altı dahil (şort, tayt)
 legS = soft(LEGOK)
 hand = np.array([b.startswith(('finger', 'metacarpal')) for b in bone])
-covS = soft(~ishead & ~isfoot & ~hand)              # boyun, ayak ve eller dışında her yer
+covS = soft(~ishead & ~isfoot & ~hand, 10)              # boyun, ayak ve eller dışında her yer
 s_arm = (AX - 1.0) * 0.72 - (Y - 5.5) * 0.70        # kol ekseni boyunca uzaklık (omuz 0, bilek ~4.3)
 
 def make(name, pieces, palette, off, col, edge=None):
@@ -317,13 +319,25 @@ def swim_set():
     b.clip(mx(f_t, f_s), lambda v: 0.14, lambda v: 'main')
     return emit('adult_swim_set', b, SPS)
 
-# ====== HAŞEMA (kadın): tam kapalı; uzun kollu üst, tunik boyu, tayt ======
-HSF = {'main': (28, 110, 120), 'trim': (236, 240, 242), 'dark': (18, 56, 70)}
-def burkini():
+# ====== HAŞEMA: bol uzun kollu tunik (yüksek yaka) + A kesim etek + dar tayt ======
+HEADONLY = np.array([b.startswith(HEADN) and not b.startswith(('neck', 'levator')) for b in bone])
+hcovS = soft(~HEADONLY & ~isfoot & ~hand)                      # boyun dahil (yüksek yaka)
+LOOSE = np.ones(nB)
+def hasema(name, palette, hem, m1, col_tunic, col_legs, edge):
+    b = Builder()
+    legs = mn(legS, 1.4 + 0.6 * bkz - Y, Y + 6.95, 2.7 - AX)        # dar tayt: bele kadar, tunik altında kalır
+    b.clip(legs, lambda v: 0.09, lambda v: col_legs, edge=edge)
+    b.bmap = {}
     sleeve = np.where(isarm, 4.2 - s_arm, 9.0)
-    f = mn(covS, sleeve, Y + 6.95)
-    return make('adult_burkini', [f], HSF, 0.15,
-                lambda v, ff: 'dark' if (Y[v] < -0.9 and not isarm[v]) else 'main', edge='trim')
+    bod = mn(hcovS, sleeve, Y + 0.3, 6.3 - Y)                        # gövde + uzun kollar + boyun; etek halkaları aşağıyı örter
+    Qb = surface(0.3, w=LOOSE, iters=45, clear=0.28)                  # bol: göğüs ucu, göbek izi, bel hattı görünmez
+    b.clip(bod, 0.3, lambda v: edge if ((isarm[v] and s_arm[v] > 3.85) or Y[v] > 6.1) else col_tunic, Qf=Qb)   # kenar rengi yalnızca manşet ve yakada
+    rings = skirt_rings(0.9, hem, 16, 0.2, m1, flare=lambda t: smooth(t * 1.15))
+    b.loft(rings, lambda ri, k, K, pos: col_tunic)
+    return emit(name, b, palette)
+
+HSF = {'main': (28, 110, 120), 'trim': (236, 240, 242), 'dark': (18, 56, 70)}
+def burkini(): return hasema('adult_burkini', HSF, -3.0, 1.15, 'main', 'dark', 'trim')
 
 # ====== UZUN DENİZ ŞORTU (erkek) ======
 BRD = {'main': (232, 130, 40), 'trim': (250, 244, 236), 'band': (28, 40, 80), 'stripe': (28, 40, 80)}
@@ -346,13 +360,8 @@ def swim_shirt():
     b.clip(f_t, lambda v: 0.17, lambda v: 'main')
     return emit('adult_swim_shirt', b, SSH)
 
-# ====== HAŞEMA (erkek): tam kapalı, uzun kollu, ayak bileğine kadar ======
-HSM = {'main': (22, 40, 84), 'trim': (236, 240, 242), 'stripe': (232, 110, 36)}
-def rashsuit():
-    sleeve = np.where(isarm, 4.2 - s_arm, 9.0)
-    f = mn(covS, sleeve, Y + 6.95)
-    return make('adult_rashsuit', [f], HSM, 0.15,
-                lambda v, ff: 'main', edge='stripe')
+HSM = {'main': (22, 40, 84), 'trim': (236, 240, 242), 'stripe': (232, 110, 36), 'dark': (14, 26, 58)}
+def rashsuit(): return hasema('adult_rashsuit', HSM, -2.2, 0.8, 'main', 'dark', 'stripe')
 
 res = {}
 for fn in (bikini, swimsuit, trunks, beach_dress, evening_dress, tankini, swim_set, burkini, boardshorts, swim_shirt, rashsuit): res[fn.__name__] = fn()
