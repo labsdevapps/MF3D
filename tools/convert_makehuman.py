@@ -482,11 +482,12 @@ def acc_extra(name):
     m = ACC_META.get(name)
     if not m: raise SystemExit('ACC_META içinde yok: ' + name)
     return {'label': m[3], 'ages': m[2]}
+ADULT_MALE = ('adult_trunks', 'adult_boardshorts', 'adult_swim_shirt', 'adult_rashsuit')
 def cloth_meta(name):
     if name.startswith('acc_'):
         if name not in ACC_META: raise SystemExit('ACC_META içinde yok: ' + name)
         return ACC_META[name][0], ACC_META[name][1]
-    if name.startswith('adult_'): return 'suit', 'male' if name == 'adult_trunks' else 'female'   # tools/make_swimwear.py (yalnızca 18+)
+    if name.startswith('adult_'): return 'suit', 'male' if name in ADULT_MALE else 'female'   # tools/make_swimwear.py (yalnızca 18+)
     if name.startswith('uniform_hat'): return 'hat', 'unisex'
     if name.startswith('uniform_'): return 'suit', 'unisex'   # tools/make_uniforms.py ile üretilen mesleki üniformalar
     if 'shoes' in name: kind = 'shoes'

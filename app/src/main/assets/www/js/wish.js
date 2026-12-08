@@ -239,6 +239,10 @@ export function parseWish(text) {
   else if (has('kimono')) ov.pref.suit = 'kimono';
   else if (has('tunik')) ov.pref.suit = 'tunic';
   else if (has('bikini')) ov.pref.suit = 'bikini';
+  else if (has('tankini')) ov.pref.suit = 'tankini';
+  else if (has('hasema', 'burkini')) ov.pref.suit = 'rash';
+  else if (seq('deniz', 'sortu')) ov.pref.suit = 'board';
+  else if (seq('yuzme', 'tisort')) ov.pref.suit = 'swimshirt';
   else if (has('mayo')) ov.pref.suit = 'swim';
   else if (seq('plaj', 'elbise')) ov.pref.suit = 'beach';
   else if (seq('gece', 'elbise') || has('balo')) ov.pref.suit = 'evening';
@@ -287,12 +291,12 @@ export function applyWish(o, ov, data) {
     return l.length ? l[Math.floor(Math.random() * l.length)].name : null;
   };
   if (pref && pref.suit) {
-    const RE = { elegant: /elegant/, casual: /casual|t-shirt/, work: /work/, sport: /sport/, dress: /dress|flapper/, kimono: /kimono/, tunic: /tunic/, bikini: /bikini/, swim: /swimsuit|trunks/, beach: /beach_dress/, evening: /evening_dress/ };
-    const FB = { sport: ['casual'], work: ['casual'], dress: ['elegant', 'casual'], kimono: ['elegant', 'casual'], tunic: ['casual', 'elegant'], bikini: ['swim'], swim: [], beach: ['dress'], evening: ['dress', 'elegant'] };
-    const NM = { sport: 'spor kıyafet', work: 'iş kıyafeti', dress: 'elbise', kimono: 'kimono', tunic: 'tunik', elegant: 'şık takım', casual: 'günlük takım', bikini: 'bikini', swim: 'mayo', beach: 'plaj elbisesi', evening: 'gece elbisesi' };
+    const RE = { elegant: /elegant/, casual: /casual|t-shirt/, work: /work/, sport: /sport/, dress: /dress|flapper/, kimono: /kimono/, tunic: /tunic/, bikini: /bikini/, swim: /swimsuit|trunks/, tankini: /tankini/, rash: /burkini|rashsuit/, board: /boardshorts/, swimshirt: /swim_shirt|swim_set/, beach: /beach_dress/, evening: /evening_dress/ };
+    const FB = { sport: ['casual'], work: ['casual'], dress: ['elegant', 'casual'], kimono: ['elegant', 'casual'], tunic: ['casual', 'elegant'], bikini: ['swim'], swim: [], tankini: ['swim'], rash: ['swim'], board: ['swim'], swimshirt: ['swim'], beach: ['dress'], evening: ['dress', 'elegant'] };
+    const NM = { sport: 'spor kıyafet', work: 'iş kıyafeti', dress: 'elbise', kimono: 'kimono', tunic: 'tunik', elegant: 'şık takım', casual: 'günlük takım', bikini: 'bikini', swim: 'mayo', tankini: 'tankini', rash: 'haşema', board: 'deniz şortu', swimshirt: 'yüzme tişörtü', beach: 'plaj elbisesi', evening: 'gece elbisesi' };
     const order = [pref.suit].concat(FB[pref.suit] || [], ['elegant', 'casual']);
     for (let i = 0; i < order.length; i++) {
-      const n = pickBy('suit', RE[order[i]], ['bikini', 'swim', 'beach', 'evening'].includes(order[i]));
+      const n = pickBy('suit', RE[order[i]], ['bikini', 'swim', 'tankini', 'rash', 'board', 'swimshirt', 'beach', 'evening'].includes(order[i]));
       if (n) { o.suit = n; if (i > 0) ov.missing = (ov.missing || []).concat(NM[pref.suit]); break; }
     }
   }
