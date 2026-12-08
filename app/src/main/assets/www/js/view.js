@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
-import { ageWeights } from './morph.js';
+import { ageWeights, yearsFromAge } from './morph.js';
+import { isMinorYears, minorAllows, minorTone, COVER_BONES } from './minor.js';
 import { Rig } from './rig.js';
 import { CLIPS, buildClip } from './anim.js';
 import { eyeTemplate, eyeColors } from './eye.js';
@@ -115,6 +116,15 @@ export class View {
     }
     this.nb = nb.map(s => Uint16Array.from(s));
     this.n2 = new Float32Array(data.nKept * 3);
+    // 18 yaş altı zorunlu örtü: kemik ağırlığına göre seçilen gövde köşeleri
+    const coverBone = data.skel.map(b => COVER_BONES.test(b.name));
+    this.mc = new Uint8Array(data.nBody);
+    for (let i = 0; i < data.nBody; i++) {
+      let w = 0;
+      for (let j = 0; j < 4; j++) if (coverBone[data.skinIdx[i * 4 + j]]) w += data.skinW[i * 4 + j] / 255;
+      this.mc[i] = w >= 0.2 ? 1 : 0;
+    }
+    this.minor = false; this.skinKey = null;
     this.cw = new Float32Array(data.nKept);
     addEventListener('resize', () => this.resize());
     this.resize();
@@ -134,6 +144,9 @@ export class View {
   // Konumları güncelle, normalleri hesapla, korumalı katmanı (giysi) boya.
   update(pos, age, heightScale) {
     const d = this.d, { nKept, nBody, nExp, expPos, tris } = d;
+    const minor = this.minor = isMinorYears(yearsFromAge(age));
+    this.enforceMinor();
+    if (minor) pos = this.flattenCovered(pos);
     // normaller (kept köşeler üzerinde, dikişlerde pürüzsüz)
     const n = this.kn; n.fill(0);
     for (let t = 0; t < tris.length; t += 3) {
@@ -147,14 +160,13 @@ export class View {
     let ymin = 1e9, ymax = -1e9;
     for (let i = 0; i < nBody; i++) { const y = pos[i * 3 + 1]; if (y < ymin) ymin = y; if (y > ymax) ymax = y; }
     const H = ymax - ymin;
-    // YER TUTUCU GİYSİ: her yaşta vücut kısmı kaplanır (çocuklarda kapatılamaz). Gerçek giysiler sonraki aşamada.
+    // ZORUNLU ÖRTÜ: 18 yaş altında gövde her zaman kaplıdır; ekran, küçük resim ve dışa aktarma aynı geometriyi kullanır.
     const aw = ageWeights(age);
     const neckT = 0.74 * aw.baby + 0.80 * aw.child + 0.83 * (aw.young + aw.old);
     const ss = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
     const cw = this.cw;
     for (let i = 0; i < nBody; i++) {
-      const t = (pos[i * 3 + 1] - ymin) / H, ax = Math.abs(pos[i * 3]) / H;
-      cw[i] = 0; // yer tutucu mavi kaldirildi
+      cw[i] = minor && this.mc[i] ? 1 : 0;   // 18 yaş altında kapatılamayan örtü
     }
     // kaplı bölgede normaller yumuşatılır: anatomik kabartılar ışıkta belli olmasın
     for (let i = 0; i < nKept; i++) {
@@ -238,19 +250,44 @@ export class View {
   // Kaş / kirpik: seçili varyant slota yazılır (konum, renk, deri ağırlığı, üçgenler)
   // Cilt dokusu: null = düz ten rengi; anahtar = skins/<anahtar>.jpg (ilk seçimde yüklenir)
   async setSkin(key) {
-    if (!key) { this.matSkin.map = null; this.skinBase = SKIN; }
-    else {
-      if (!this.skinTex[key]) {
-        const t = await new THREE.TextureLoader().loadAsync('skins/' + key + '.jpg');
-        t.colorSpace = THREE.SRGBColorSpace; this.skinTex[key] = t;
-      }
-      this.matSkin.map = this.skinTex[key]; this.skinBase = WHITE;
+    this.skinKey = key;
+    if (key && !this.skinTex[key]) {
+      const t = await new THREE.TextureLoader().loadAsync('skins/' + key + '.jpg');
+      t.colorSpace = THREE.SRGBColorSpace; this.skinTex[key] = t;
     }
-    this.matSkin.needsUpdate = true; this.draw();
+    this.applySkin(); this.draw();
+  }
+  applySkin() {
+    const key = this.skinKey, tex = !this.minor && key ? this.skinTex[key] || null : null;
+    if (this.matSkin.map !== tex) { this.matSkin.map = tex; this.matSkin.needsUpdate = true; }
+    this.skinBase = tex ? WHITE : this.minor ? new THREE.Color(minorTone(key)) : SKIN;
+  }
+  // Yaş 18 altına inince izin verilmeyen gövde, giysi ve doku kaldırılır
+  enforceMinor() {
+    this.applySkin();
+    if (!this.minor) return;
+    if (this.bodySel) this.setBody(null);
+    for (const [kind, s] of Object.entries(this.selC)) if (s && !minorAllows(s)) { this.selC[kind] = null; this.writeIndex(); }
+  }
+  // Örtülü bölgedeki ayrıntıları geometride de düzleştirir (GLB/GLTF çıktısı dahil)
+  flattenCovered(pos) {
+    let A = Float32Array.from(pos), B = Float32Array.from(pos);
+    for (let it = 0; it < 12; it++) {
+      for (let i = 0; i < this.d.nBody; i++) {
+        const nbr = this.nb[i]; if (!this.mc[i] || !nbr.length) continue;
+        for (let c = 0; c < 3; c++) {
+          let sum = 0;
+          for (let j = 0; j < nbr.length; j++) sum += A[nbr[j] * 3 + c];
+          B[i * 3 + c] = sum / nbr.length;
+        }
+      }
+      [A, B] = [B, A];
+    }
+    return A;
   }
   // Kas gövdesi (proxy): taban modelin köşelerine bağlı ayrı bir ağ; taban gövdenin üçgenleri gizlenir
   setBody(name) {
-    this.bodySel = name ? this.d.bodies.variants.find(x => x.name === name) : null;
+    this.bodySel = name && !this.minor ? this.d.bodies.variants.find(x => x.name === name) : null;
     this.geo.groups[0].count = this.bodySel ? 0 : this.d.tris.length;
     const bm = this.bodyGeo;
     if (!this.bodySel) { this.bodyMesh.visible = false; this.draw(); return; }
@@ -432,7 +469,12 @@ export class View {
     this.draw();
   }
   setCloth(kind, name) {
-    this.selC[kind] = name ? this.d.clothes.variants.find(x => x.name === name) : null;
+    let pick = name ? this.d.clothes.variants.find(x => x.name === name) : null;
+    if (this.minor) {
+      if (kind === 'suit' && !pick) return;          // 18 yaş altında takım çıkarılamaz
+      if (pick && !minorAllows(pick)) return;
+    }
+    this.selC[kind] = pick;
     const g = this.geo;
     if (this.selC[kind]) this.writeCloth(kind, this.selC[kind]);
     this.writeIndex();

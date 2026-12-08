@@ -7,7 +7,14 @@ const SELECTS = ['bodySel', 'skinSel', 'hairSel', 'browSel', 'lashSel', 'suitSel
 const ROWS = ['raceRow', 'eyeRow', 'hairRow', 'browRow', 'suitRow', 'pantsRow', 'shoeRow', 'hatRow'];
 
 const load = () => {
-  try { const a = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  try {
+    const a = JSON.parse(localStorage.getItem(KEY));
+    if (!Array.isArray(a)) return [];
+    let changed = false;
+    for (const x of a) if (+x.state?.range?.age < 18 && x.thumb && !x.safe) { delete x.thumb; changed = true; }
+    if (changed) localStorage.setItem(KEY, JSON.stringify(a));
+    return a;
+  } catch (e) { return []; }
 };
 const store = list => {
   try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch (e) { return false; }
@@ -93,7 +100,7 @@ function render() {
       if (!item.thumb) {
         await new Promise(r => setTimeout(r, 600));   // ten dokusu yüklensin
         const all = load(), found = all.find(x => x.id === item.id);
-        if (found) { found.thumb = snapshot(); if (store(all)) render(); }
+        if (found) { found.thumb = snapshot(); found.safe = true; if (store(all)) render(); }
       }
       toast(item.name + ' yüklendi');
     };
@@ -119,7 +126,7 @@ $('#saveChar').onclick = () => {
   const no = list.reduce((m, x) => Math.max(m, x.no || 0), 0) + 1;
   const sex = +state.range.gender < 50 ? 'Kadın' : 'Erkek';
   const date = new Date().toLocaleDateString('tr-TR');
-  list.unshift({ id: Date.now(), no, name: 'Karakter ' + no, info: `${sex} · ${state.range.age} yaş · ${date}`, state, thumb: snapshot() });
+  list.unshift({ id: Date.now(), no, name: 'Karakter ' + no, info: `${sex} · ${state.range.age} yaş · ${date}`, state, thumb: snapshot(), safe: true });
   if (!store(list)) { toast('Kaydedilemedi'); return; }
   render();
   toast('Karakter ' + no + ' kaydedildi');

@@ -1441,7 +1441,6 @@ export const CATEGORIES = [
   { id: 'spor', name: '10. Spor ve kondisyon' },
   { id: 'gecis', name: '11. Geçiş ve dönüş' },
   { id: 'cift', name: '12. Çift hareketler' },
-  { id: 'yetiskin', name: '13. +18 Yetişkin (çift)' },
 ];
 // dur: döngü süresi (sn)
 // ---- Sosyal etkileşim hareketleri (tek karakter; karşıdaki kişi kameranın önünde varsayılır) ----
@@ -2062,14 +2061,6 @@ export const CLIPS = [
   ...pairClips('cift_sarilma', 'Sarılma', 'cift', 4, pairHug),
   ...pairClips('cift_elsikisma', 'El sıkışma', 'cift', 4, pairShake),
   ...pairClips('cift_highfive', 'High five', 'cift', 3, pairHighFive),
-  ...pairClips('cift_opusme', 'Uzun dudaktan öpüşme', 'yetiskin', 6, pairKiss, true),
-  ...pairClips('cift_bel', 'Elini beline koyma', 'yetiskin', 4, pairWaist, true),
-  ...pairClips('cift_elele', 'El ele tutuşma', 'yetiskin', 5, pairHoldHands, true),
-  ...pairClips('cift_masaj', 'Omuz masajı', 'yetiskin', 6, pairMassage, true),
-  ...pairClips('cift_gelin', 'Gelin kucağı', 'yetiskin', 6, pairCarry, true),
-  ...pairClips('cift_yatak_opusme', 'Yatak kenarında öpüşme', 'yetiskin', 6, pairBedKiss, true),
-  ...pairClips('cift_iyigeceler', 'İyi geceler öpücüğü', 'yetiskin', 6, pairGoodnight, true),
-  ...pairClips('cift_uyuyan', 'Uyuyan çift', 'yetiskin', 6, pairSleep, true),
 ];
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
