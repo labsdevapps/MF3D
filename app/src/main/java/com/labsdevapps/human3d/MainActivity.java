@@ -1,4 +1,4 @@
-package com.labsdevapps.human3dstudio;
+package com.labsdevapps.human3d;
 
 import android.app.Activity;
 import android.content.ContentResolver;
