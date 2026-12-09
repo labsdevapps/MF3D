@@ -109,9 +109,6 @@ select.chipped{display:none}
 #aboutText p{margin:0 0 8px;overflow-wrap:anywhere}
 #aboutText b{color:var(--fg)}
 #aboutBtn{width:100%;padding:11px;border:1px solid #3a424d;border-radius:10px;background:none;color:var(--fg);font-size:14px}
-#languageRow{padding:0 0 8px}
-#languageRow label{display:block;margin:0 0 4px;color:var(--mut);font-size:12px}
-#languageSelect{margin:0;padding:9px;font-size:14px}
 #menuBody{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px}
 /* --- Kaydedilen karakterler --- */
 #saveChar{display:grid;place-items:center}
@@ -225,7 +222,6 @@ span.thumb{display:grid;place-items:center;font-size:24px}
     <div class="mpane" data-m="roles" id="roleList" hidden></div>
   </div>
   <div id="about">
-    <div id="languageRow"><label id="languageLabel" for="languageSelect">Dil</label><select id="languageSelect" aria-label="Language"><option value="en">English</option><option value="tr">Türkçe</option></select></div>
     <div id="aboutText" hidden>
       <p><b>MakeHuman3D</b><br>3B insan karakteri oluşturma ve GLB/GLTF olarak dışa aktarma uygulaması.</p>
       <p><b>Karakter verisi</b><br>MakeHuman (makehumancommunity.org), CC0.</p>
@@ -238,7 +234,7 @@ span.thumb{display:grid;place-items:center;font-size:24px}
   </div>
 </aside>
 <div id="toast" hidden></div>
-<script src="js/i18n.js"></script>\n<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js"></script>
 <script type="module" src="js/ui.js"></script>
 <script type="module" src="js/saved.js"></script>
 <script type="module" src="js/presets.js"></script>
