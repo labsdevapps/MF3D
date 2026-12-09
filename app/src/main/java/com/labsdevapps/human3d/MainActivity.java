@@ -204,6 +204,13 @@ public class MainActivity extends Activity {
 
     /** Sayfadan gelen dosyayı İndirilenler klasörüne yazar (yalnızca uygulamanın kendi sayfası erişir). */
     private class Bridge {
+        @JavascriptInterface public boolean privacyRequired() {
+            return UserMessagingPlatform.getConsentInformation(MainActivity.this).getPrivacyOptionsRequirementStatus()
+                == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED;
+        }
+        @JavascriptInterface public void showPrivacyOptions() {
+            runOnUiThread(() -> UserMessagingPlatform.showPrivacyOptionsForm(MainActivity.this, err -> {}));
+        }
         @JavascriptInterface public void requestExport(final String kind) {
             runOnUiThread(() -> {
                 final String g = "window.onExportGranted&&window.onExportGranted('" + kind.replaceAll("[^a-z]", "") + "')";

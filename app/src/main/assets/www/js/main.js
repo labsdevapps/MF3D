@@ -219,6 +219,10 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
     const gated = k => (AB && AB.requestExport) ? AB.requestExport(k) : doExport(k);
     $('#export').onclick = () => gated('glb');
     $('#exportGltf').onclick = () => gated('gltf');
+    const pb = $('#privBtn'), ab = $('#aboutBtn');
+    const privSync = () => { try { if (pb && AB && AB.privacyRequired) pb.hidden = !AB.privacyRequired(); } catch (e) {} };
+    if (pb) pb.onclick = () => { try { AB.showPrivacyOptions(); } catch (e) {} };
+    if (ab) ab.addEventListener('click', privSync);
     if ($('#adFreeBtn')) $('#adFreeBtn').onclick = () => AB && AB.watchForAdFree && AB.watchForAdFree();
     if ($('#adFreeExp')) $('#adFreeExp').onclick = () => AB && AB.offerRewardedInterstitial && AB.offerRewardedInterstitial();
     
