@@ -44,9 +44,9 @@ export function buildGLB(view, ids, binary = true) {
   const jaw = rig.byName['jaw'];                // ağız açıklığı: çene kemiği dönüşü dosyaya yazılır (dinlenme duruşu)
   if (jaw && view.mouthOpen) jaw.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), view.mouthOpen * JAW_MAX * Math.PI / 180);
   const mat = new THREE.MeshStandardMaterial({ name: 'MakeHuman', vertexColors: true, roughness: 0.75, metalness: 0 });
-  const mesh = new THREE.SkinnedMesh(geo, mat); mesh.name = 'MakeHuman3D';
+  const mesh = new THREE.SkinnedMesh(geo, mat); mesh.name = 'Human3DStudio';
   mesh.add(rig.root); mesh.bind(rig.skeleton, new THREE.Matrix4());
-  const scene = new THREE.Scene(); scene.name = 'MakeHuman3D'; scene.add(mesh);
+  const scene = new THREE.Scene(); scene.name = 'Human3DStudio'; scene.add(mesh);
   const clips = ids.map(id => buildClip(CLIPS.find(c => c.id === id), rig));
   return new Promise((ok, no) =>
     new GLTFExporter().parse(scene, ok, no, { binary, animations: clips, onlyVisible: false }));

@@ -86,7 +86,7 @@ export class View {
     this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 });        // diğer parçalar: düz renk
     const uvA = new Float32Array(NV * 2); uvA.set(data.expUV.subarray(0, data.nExp * 2)); g.setAttribute('uv', new THREE.BufferAttribute(uvA, 2));
     g.addGroup(0, data.tris.length, 0); g.addGroup(data.tris.length, ix.length - data.tris.length, 1);
-    this.mesh = new THREE.SkinnedMesh(g, [this.matSkin, this.mat]); this.mesh.name = 'MakeHuman3D';
+    this.mesh = new THREE.SkinnedMesh(g, [this.matSkin, this.mat]); this.mesh.name = 'Human3DStudio';
     this.mesh.add(this.rig.root); this.mesh.bind(this.rig.skeleton, new THREE.Matrix4());
     this.mesh.frustumCulled = false; this.scene.add(this.mesh);
     const BV = data.bodies.variants, capV = BV.reduce((a, x) => Math.max(a, x.nV), 0), capT = BV.reduce((a, x) => Math.max(a, x.nTri), 0);
