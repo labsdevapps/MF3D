@@ -217,6 +217,81 @@ def spline(pts, per=8):
             out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
     out.append(pts[-1]); return out
 
+# ---- tur 4: gerçekçi şekiller için yardımcılar ----
+def _tri(pts):
+    """Basit çokgeni kulak kesmeyle üçgenler (2B)."""
+    n = len(pts); idx = list(range(n))
+    if sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n)) < 0: idx.reverse()
+    cr = lambda a, b, c: (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    out = []; guard = 0
+    while len(idx) > 3 and guard < 5000:
+        guard += 1; ok = False
+        for i in range(len(idx)):
+            a, b, c = idx[i - 1], idx[i], idx[(i + 1) % len(idx)]
+            if cr(pts[a], pts[b], pts[c]) <= 1e-12: continue
+            if any(cr(pts[a], pts[b], pts[j]) >= 0 and cr(pts[b], pts[c], pts[j]) >= 0 and cr(pts[c], pts[a], pts[j]) >= 0
+                   for j in idx if j not in (a, b, c)): continue
+            out.append([a, b, c]); idx.pop(i); ok = True; break
+        if not ok: break
+    if len(idx) == 3: out.append(idx)
+    return out
+
+def prism(profile, c, axes, t, z0=0.0):
+    """2B profil (axes[0], axes[1] düzleminde) axes[2] yönünde t kalınlığında çıkar; z0: orta düzlem kayması."""
+    R = np.asarray(axes, float); c = np.asarray(c, float); n = len(profile); pos = []
+    for s in (-0.5, 0.5):
+        for (u, v) in profile: pos.append(c + R[0] * u + R[1] * v + R[2] * (t * s + z0))
+    fcs, cen = [], []
+    for a, b, d in _tri(profile):
+        fcs.append([a, b, d]); cen.append(c + R[2] * (t * 5 + z0))            # arka kapak
+        fcs.append([n + a, n + b, n + d]); cen.append(c - R[2] * (t * 5 - z0))   # ön kapak
+    for i in range(n):
+        j = (i + 1) % n; fcs.append([i, j, n + j, n + i]); cen.append(c + R[2] * z0)
+    return pos, fcs, cen
+
+def rrect(w, h, r, n=5):
+    r = min(r, w / 2 - 1e-3, h / 2 - 1e-3); pts = []
+    for cx, cy, a0 in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90), (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)):
+        for k in range(n + 1):
+            a = np.radians(a0 + 90 * k / n); pts.append((cx + r * np.cos(a), cy + r * np.sin(a)))
+    return pts
+
+def circ(r, n=24): return [(r * np.cos(2 * np.pi * i / n), r * np.sin(2 * np.pi * i / n)) for i in range(n)]
+
+def loft(path_pts, sections, axes, caps=True):
+    """Eksen boyunca kesitler: path_pts merkezler, sections aynı sayıda (l, t) noktası, axes=(l, t)."""
+    L, T = [np.asarray(a, float) for a in axes]; pos = []; n = len(sections[0]); M = len(sections)
+    path_pts = [np.asarray(p, float) for p in path_pts]
+    for c, sec in zip(path_pts, sections):
+        for (u, v) in sec: pos.append(c + L * u + T * v)
+    fcs, cen = [], []
+    for j in range(M - 1):
+        for k in range(n):
+            k2 = (k + 1) % n; fcs.append([j * n + k, j * n + k2, (j + 1) * n + k2, (j + 1) * n + k]); cen.append(path_pts[j])
+    if caps:
+        for j in (0, M - 1):
+            pos.append(path_pts[j]); ci = len(pos) - 1
+            for k in range(n): fcs.append([ci, j * n + k, j * n + (k + 1) % n]); cen.append(path_pts[M - 1 - j])
+    return pos, fcs, cen
+
+def lathe(profile, c, axes, nu=24):
+    """(r, z) profilini axes[2] ekseni etrafında döndürür."""
+    R = np.asarray(axes, float); c = np.asarray(c, float); pos, rows = [], []
+    for (r, z) in profile:
+        if r < 1e-6: pos.append(c + R[2] * z); rows.append([len(pos) - 1] * nu)
+        else:
+            b = len(pos)
+            for i in range(nu):
+                a = 2 * np.pi * i / nu; pos.append(c + R[0] * r * np.cos(a) + R[1] * r * np.sin(a) + R[2] * z)
+            rows.append(list(range(b, b + nu)))
+    fcs, cen = [], []
+    for j in range(len(profile) - 1):
+        for i in range(nu):
+            i2 = (i + 1) % nu; q = [rows[j][i], rows[j][i2], rows[j + 1][i2], rows[j + 1][i]]
+            q = [x for k, x in enumerate(q) if x not in q[:k]]
+            if len(q) >= 3: fcs.append(q); cen.append(c)
+    return pos, fcs, cen
+
 # ---- gövde ölçüleri ----
 H = np.where(ishead)[0]
 hx = mx(AX[H], 0.8)                                  # kafa yarı genişliği (kulaklar dahil)
@@ -346,13 +421,21 @@ def watch():
     sec = fi[np.abs((P[fi] - c) @ axis) < 0.25]
     d = P[sec] - c; d = d - np.outer(d @ axis, axis)
     up = np.array([0, 1.0, 0]); u = up - axis * (up @ axis); u /= np.linalg.norm(u); v = np.cross(axis, u)
-    prim, rr = ring_fit(c, axis, u, v, d, 0.40, 0.06)
+    prim, rr = ring_fit(c, axis, u, v, d, 0.42, 0.05)
     m.add(prim, 'strap', mode='deform', mask=isfore)
-    top_c = c + u * (rr[0] + 0.05)
-    ax = [axis, u, v]
-    m.add(box(top_c, (0.46, 0.11, 0.46), ax), 'case', mask=isfore)
-    m.add(box(top_c + u * 0.058, (0.36, 0.03, 0.36), ax), 'screen', mask=isfore)
-    return emit('acc_watch', m, {'strap': (52, 36, 28), 'case': (196, 198, 204), 'screen': (18, 22, 34)})
+    tc = c + u * (rr[0] + 0.03); ax = (axis, v, u)                  # lathe ekseni = u (kadran yukarı bakar)
+    m.add(lathe([(0, 0.06), (0.17, 0.06), (0.215, 0.045), (0.215, -0.04), (0, -0.04)], tc, ax, nu=22), 'case', mask=isfore, anchor=tc)
+    m.add(lathe([(0, 0.066), (0.165, 0.066), (0.165, 0.058), (0, 0.058)], tc, ax, nu=22), 'dial', mask=isfore, anchor=tc)
+    for k in range(12):
+        a = 2 * np.pi * k / 12; ln = 0.035 if k % 3 == 0 else 0.02
+        p = tc + u * 0.07 + (axis * np.cos(a) + v * np.sin(a)) * 0.14
+        m.add(box(p, (0.02, ln, 0.012), [axis * np.cos(a) + v * np.sin(a), -axis * np.sin(a) + v * np.cos(a), u]), 'mark', mask=isfore, anchor=tc)
+    m.add(box(tc + u * 0.074 + axis * 0.04, (0.085, 0.016, 0.008), [axis, v, u]), 'hand', mask=isfore, anchor=tc)
+    m.add(box(tc + u * 0.078 + v * 0.045, (0.016, 0.12, 0.008), [axis, v, u]), 'hand', mask=isfore, anchor=tc)
+    m.add(box(tc + axis * 0.25, (0.06, 0.05, 0.05), [axis, v, u]), 'case', mask=isfore, anchor=tc)   # kurma
+    for s_ in (-1, 1):                                               # kordon tokası
+        m.add(box(c + u * (rr[0] + 0.02) - axis * 0.0 + v * s_ * 0.0 + axis * s_ * 0.17, (0.025, 0.2, 0.02), [axis, v, u]), 'strap2', mask=isfore, anchor=tc)
+    return emit('acc_watch', m, {'strap': (52, 36, 28), 'case': (196, 198, 204), 'dial': (22, 26, 38), 'mark': (230, 230, 235), 'hand': (230, 120, 60), 'strap2': (40, 28, 22)})
 res['watch'] = watch()
 
 # ====== sırt çantası ======
@@ -402,13 +485,36 @@ def slab(c, w, h, t, name_body, name_screen, mask, axes):
     return m
 def phone():
     pc, f, n, out = hand_frame(-1)
-    c = pc + np.array([0, 0.65, 0.15]); ax = [(1.0, 0, 0), (0, 1.0, 0), (0, 0, 1.0)]
-    return emit('acc_phone', slab(c, 0.72, 1.45, 0.085, 'body', 'screen', HM, ax), {'body': (30, 32, 38), 'screen': (36, 74, 130)})
+    c = pc + np.array([0, 0.65, 0.15]); ax = np.eye(3); m = Mesh(); t = 0.085
+    m.add(prism(rrect(0.72, 1.45, 0.12), c, ax, t), 'body', mask=HM, anchor=c)
+    m.add(prism(rrect(0.67, 1.40, 0.095), c, ax, 0.012, z0=t / 2 + 0.004), 'screen', mask=HM, anchor=c)
+    m.add(prism(rrect(0.3, 0.025, 0.012, 2), c + (0, 0.66, 0), ax, 0.008, z0=t / 2 + 0.012), 'bezel', mask=HM, anchor=c)   # hoparlör
+    cols = ['i0', 'i1', 'i2', 'i3', 'i4', 'i5']; k = 0
+    for r_ in range(5):
+        for q in range(4):
+            p = c + (-0.255 + q * 0.17, 0.46 - r_ * 0.19, 0)
+            m.add(prism(rrect(0.115, 0.115, 0.03, 2), p, ax, 0.006, z0=t / 2 + 0.013), cols[(k * 5 + r_) % 6], mask=HM, anchor=c); k += 1
+    for q in range(4):
+        p = c + (-0.255 + q * 0.17, -0.58, 0)
+        m.add(prism(rrect(0.115, 0.115, 0.03, 2), p, ax, 0.006, z0=t / 2 + 0.013), cols[(q + 2) % 6], mask=HM, anchor=c)
+    m.add(prism(rrect(0.2, 0.2, 0.06, 3), c + (-0.2, 0.55, 0), ax, 0.022, z0=-t / 2 - 0.008), 'camb', mask=HM, anchor=c)    # kamera çıkıntısı (arka)
+    for dy in (0.04, -0.04): m.add(prism(circ(0.034, 10), c + (-0.2, 0.55 + dy, 0), ax, 0.01, z0=-t / 2 - 0.022), 'lens', mask=HM, anchor=c)
+    return emit('acc_phone', m, {'body': (30, 32, 38), 'screen': (28, 56, 108), 'bezel': (10, 10, 14), 'camb': (48, 50, 58), 'lens': (14, 16, 26),
+                                 'i0': (236, 96, 80), 'i1': (96, 190, 120), 'i2': (92, 150, 232), 'i3': (246, 196, 70), 'i4': (170, 120, 220), 'i5': (240, 240, 244)})
 res['phone'] = phone()
 def tablet():
     pc, f, n, out = hand_frame(1)
-    c = pc + np.array([0, 0.95, 0.2]); ax = [(1.0, 0, 0), (0, 1.0, 0), (0, 0, 1.0)]
-    return emit('acc_tablet', slab(c, 1.7, 2.4, 0.10, 'body', 'screen', HM, ax), {'body': (196, 198, 204), 'screen': (36, 74, 130)})
+    c = pc + np.array([0, 0.95, 0.2]); ax = np.eye(3); m = Mesh(); t = 0.10
+    m.add(prism(rrect(1.7, 2.4, 0.16), c, ax, t), 'body', mask=HM, anchor=c)
+    m.add(prism(rrect(1.6, 2.3, 0.11), c, ax, 0.012, z0=t / 2 + 0.004), 'bezel', mask=HM, anchor=c)
+    m.add(prism(rrect(1.48, 2.18, 0.05), c, ax, 0.012, z0=t / 2 + 0.01), 'screen', mask=HM, anchor=c)
+    m.add(prism(circ(0.025, 8), c + (0, 1.1, 0), ax, 0.01, z0=t / 2 + 0.01), 'lens', mask=HM, anchor=c)
+    m.add(prism(rrect(1.3, 0.55, 0.06, 3), c + (0, 0.55, 0), ax, 0.006, z0=t / 2 + 0.018), 'w1', mask=HM, anchor=c)
+    m.add(prism(rrect(0.62, 0.62, 0.06, 3), c + (-0.34, -0.2, 0), ax, 0.006, z0=t / 2 + 0.018), 'w2', mask=HM, anchor=c)
+    m.add(prism(rrect(0.62, 0.62, 0.06, 3), c + (0.34, -0.2, 0), ax, 0.006, z0=t / 2 + 0.018), 'w3', mask=HM, anchor=c)
+    m.add(prism(rrect(1.3, 0.3, 0.06, 3), c + (0, -0.8, 0), ax, 0.006, z0=t / 2 + 0.018), 'w1', mask=HM, anchor=c)
+    return emit('acc_tablet', m, {'body': (196, 198, 204), 'bezel': (14, 14, 18), 'screen': (34, 70, 128), 'lens': (30, 40, 70),
+                                  'w1': (70, 112, 180), 'w2': (236, 160, 70), 'w3': (110, 190, 140)})
 res['tablet'] = tablet()
 
 
@@ -424,14 +530,16 @@ res['mask'] = mask_piece()
 def headphones():
     m = Mesh()
     ym = (lobeY + earTop) / 2
-    rx = hx + 0.24; ry = top - ym + 0.34; ez = earZ + 0.12        # saçın üstünde kalsın
+    rx = hx + 0.24; ry = top - ym + 0.34; ez = earZ + 0.12
     path = [(rx * np.cos(np.pi * i / 16), ym + ry * np.sin(np.pi * i / 16), ez) for i in range(17)]
-    m.add(tube(spline(path, 4), 0.09, n=6), 'band', mode='deform', mask=ishead)
+    m.add(tube(spline(path, 4), [0.1] * 65, n=8), 'band', mode='deform', mask=ishead)
+    m.add(tube(spline([path[5], path[8], path[11]], 4), 0.115, n=8), 'pad', mode='deform', mask=ishead)
     for s in (-1, 1):
         xs = head_x(ym, earZ, 0.35, 0.6) + 0.12
-        m.add(ellipsoid((s * xs, ym, ez), (0.16, 0.32, 0.28), nu=12, nv=8), 'cup', mode='deform', mask=ishead)
+        m.add(ellipsoid((s * xs, ym, ez), (0.17, 0.34, 0.30), nu=14, nv=8), 'cup', mode='deform', mask=ishead)
+        m.add(ellipsoid((s * (xs - 0.1), ym, ez), (0.09, 0.28, 0.25), nu=12, nv=8), 'pad', mode='deform', mask=ishead)
         m.add(rod((s * rx, ym + 0.1, ez), (s * (xs + 0.04), ym + 0.2, ez), 0.1, 0.1), 'band', mask=ishead)
-    return emit('acc_headphones', m, {'band': (34, 34, 40), 'cup': (52, 52, 60)})
+    return emit('acc_headphones', m, {'band': (34, 34, 40), 'cup': (52, 52, 60), 'pad': (22, 22, 26)})
 res['headphones'] = headphones()
 
 def scarf():
@@ -464,21 +572,34 @@ res['bracelet'] = bracelet()
 def book():
     pc, f, n, out = hand_frame(-1)
     c = pc + np.array([0, 0.75, 0.0]); m = Mesh()
-    ax = [(0, 0, 1.0), (0, 1.0, 0), (out[0], 0, 0)]       # kapak dışa bakar, sırt öne
-    m.add(box(c, (1.5, 2.0, 0.34), ax), 'cover', mask=HM, anchor=c)
-    m.add(box(c + (out[0] * 0.02, 0, 0), (1.42, 1.92, 0.30), ax), 'page', mask=HM, anchor=c)
-    m.add(box(c + (out[0] * 0.19, 0, 0), (1.5, 2.0, 0.04), ax), 'cover', mask=HM, anchor=c)
-    return emit('acc_book', m, {'cover': (150, 40, 40), 'page': (245, 240, 225)})
+    ax = (np.array([0, 0, 1.0]), np.array([0, 1.0, 0]), np.array([out[0], 0, 0]))     # genişlik: öne-arkaya, kapak dışa bakar
+    W, Hh, T = 1.5, 2.0, 0.36
+    for sg in (-1, 1):                                    # iki kapak
+        m.add(prism(rrect(W, Hh, 0.04, 2), c, ax, 0.04, z0=sg * (T / 2 - 0.02)), 'cover', mask=HM, anchor=c)
+    m.add(prism(rrect(W - 0.1, Hh - 0.1, 0.02, 2), c + ax[0] * -0.03, ax, T - 0.06), 'page', mask=HM, anchor=c)
+    sp = [c + ax[0] * (W / 2) + ax[2] * (T / 2 * np.sin(a)) + ax[0] * (0.0 * np.cos(a)) for a in np.linspace(-np.pi / 2, np.pi / 2, 7)]
+    sec = [(0.0, 0.0)] * 1
+    m.add(loft([c + ax[1] * -Hh / 2, c + ax[1] * Hh / 2], [[(0.2 * np.cos(a) * 0 + (W / 2 + 0.02 + 0.0) * 0 + 0.0, 0.0)] * 1 for a in [0]] * 2, (ax[0], ax[2]), caps=False) if False else
+          prism([(W / 2 - 0.02, -T / 2), (W / 2 + 0.06, -T / 2 * 0.7), (W / 2 + 0.09, 0), (W / 2 + 0.06, T / 2 * 0.7), (W / 2 - 0.02, T / 2)],
+                c + ax[1] * 0, (ax[0], ax[2], ax[1]), Hh - 0.02), 'cover', mask=HM, anchor=c)                                        # yuvarlak sırt
+    m.add(prism(rrect(0.9, 0.34, 0.03, 2), c + ax[1] * 0.35 - ax[0] * 0.15, ax, 0.012, z0=T / 2 + 0.004), 'gold', mask=HM, anchor=c)   # başlık şeridi
+    m.add(prism(rrect(0.9, 0.06, 0.02, 2), c + ax[1] * -0.2 - ax[0] * 0.15, ax, 0.012, z0=T / 2 + 0.004), 'gold', mask=HM, anchor=c)
+    m.add(box(c - ax[1] * (Hh / 2 + 0.12) - ax[0] * 0.1, (0.07, 0.3, 0.015), ax), 'ribbon', mask=HM, anchor=c)                      # ayraç
+    return emit('acc_book', m, {'cover': (150, 40, 40), 'page': (245, 240, 225), 'gold': (222, 176, 62), 'ribbon': (230, 200, 70)})
 res['book'] = book()
 
 def cup():
     m = Mesh(); pc, f, n, out = hand_frame(1)
-    c = pc + np.array([0, 0.1, 0.0])
-    m.add(tube([c + (0, -0.55, 0), c + (0, 0.55, 0)], 0.36, n=14), 'cup', mode='rigid', mask=HM, anchor=c)
-    m.add(ellipsoid(c + (0, 0.5, 0), (0.33, 0.04, 0.33), nu=14, nv=4), 'coffee', mask=HM, anchor=c)
-    hp = [c + (out[0] * 0.34, 0.35, 0), c + (out[0] * 0.62, 0.28, 0), c + (out[0] * 0.62, -0.28, 0), c + (out[0] * 0.34, -0.35, 0)]
-    m.add(tube(spline(hp, 3), 0.05, n=6), 'cup', mask=HM, anchor=c)
-    return emit('acc_cup', m, {'cup': (240, 240, 236), 'coffee': (96, 62, 40)})
+    c = pc + np.array([0, 0.1, 0.0]); rs = [0.31, 0.32, 0.335, 0.35, 0.365, 0.375]
+    m.add(tube([c + (0, -0.55 + 1.1 * i / 5, 0) for i in range(6)], rs, n=16), 'cup', mode='rigid', mask=HM, anchor=c)
+    m.add(ellipsoid(c + (0, -0.55, 0), (0.31, 0.04, 0.31), nu=16, nv=4), 'cup', mask=HM, anchor=c)
+    rim = [c + (0.375 * np.cos(2 * np.pi * i / 20), 0.55, 0.375 * np.sin(2 * np.pi * i / 20)) for i in range(20)]
+    m.add(tube(rim, 0.03, closed=True, n=6, hints=[(np.cos(2 * np.pi * i / 20), 0, np.sin(2 * np.pi * i / 20)) for i in range(20)]), 'cup', mask=HM, anchor=c)
+    m.add(ellipsoid(c + (0, 0.47, 0), (0.34, 0.03, 0.34), nu=16, nv=4), 'coffee', mask=HM, anchor=c)
+    hp = [c + (out[0] * 0.36, 0.38, 0), c + (out[0] * 0.66, 0.34, 0), c + (out[0] * 0.74, 0.0, 0), c + (out[0] * 0.66, -0.34, 0), c + (out[0] * 0.34, -0.36, 0)]
+    m.add(tube(spline(hp, 4), 0.055, n=6), 'cup', mask=HM, anchor=c)
+    m.add(box(c + (0, 0.1, 0.372), (0.5, 0.28, 0.01), [(1.0, 0, 0), (0, 1.0, 0), (0, 0, 1.0)]), 'logo', mask=HM, anchor=c)
+    return emit('acc_cup', m, {'cup': (240, 240, 236), 'coffee': (96, 62, 40), 'logo': (200, 60, 60)})
 res['cup'] = cup()
 
 
@@ -486,24 +607,34 @@ res['cup'] = cup()
 def sword():
     m = Mesh(); pc, f, n, out = hand_frame(-1)
     a, l, t = basis((out[0] * 0.55, 0.45, 0.70)); ax = [l, a, t]
-    A = lambda k: pc + a * k
-    m.add(box(A(0), (0.22, 1.1, 0.22), ax), 'grip', mask=HM, anchor=pc)
-    m.add(ellipsoid(A(-0.62), (0.18, 0.18, 0.18), nu=8, nv=6), 'guard', mask=HM, anchor=pc)
-    m.add(box(A(0.62), (1.3, 0.16, 0.2), ax), 'guard', mask=HM, anchor=pc)
-    m.add(box(A(0.7 + 2.9), (0.36, 5.8, 0.06), ax), 'blade', mask=HM, anchor=pc)
-    m.add(box(A(0.7 + 6.0), (0.24, 0.8, 0.05), ax), 'blade', mask=HM, anchor=pc)
-    return emit('acc_sword', m, {'blade': (200, 206, 214), 'guard': (196, 160, 60), 'grip': (90, 52, 30)})
+    A = lambda k, s=0.0: pc + a * k + l * s
+    gp = [A(-0.5 + 1.05 * i / 8) for i in range(9)]
+    m.add(tube(gp, [0.10, 0.125, 0.10, 0.125, 0.10, 0.125, 0.10, 0.125, 0.11], n=8), 'grip', mask=HM, anchor=pc)
+    m.add(ellipsoid(A(-0.62), (0.17, 0.17, 0.17), nu=10, nv=8), 'guard', mask=HM, anchor=pc)
+    gd = [A(0.62 + 0.07 * (abs(s) / 0.7) ** 2, s) for s in np.linspace(-0.7, 0.7, 9)]
+    m.add(tube(gd, 0.075, n=8), 'guard', mask=HM, anchor=pc)
+    for s_ in (-0.7, 0.7): m.add(ellipsoid(A(0.69, s_), (0.1, 0.1, 0.1), nu=8, nv=6), 'guard', mask=HM, anchor=pc)
+    ks = [0.66, 5.4, 6.0, 6.45, 6.62]; ws = [0.40, 0.36, 0.27, 0.13, 0.01]
+    secs = [[(w / 2, 0.0), (0.0, 0.032), (-w / 2, 0.0), (0.0, -0.032)] for w in ws]
+    m.add(loft([A(k) for k in ks], secs, (l, t)), 'blade', mask=HM, anchor=pc)
+    m.add(box(A(3.0), (0.07, 4.8, 0.07), ax), 'fuller', mask=HM, anchor=pc)
+    return emit('acc_sword', m, {'blade': (206, 212, 220), 'fuller': (146, 152, 164), 'guard': (196, 160, 60), 'grip': (90, 52, 30)})
 res['sword'] = sword()
 
 def shield():
     m = Mesh(); pc, f, n, out = hand_frame(1)
-    c = pc + np.array([out[0] * 0.5, 0.3, 1.0])
-    ax = [(1.0, 0, 0), (0, 1.0, 0), (0, 0, 1.0)]
-    m.add(ellipsoid(c, (1.5, 1.9, 0.16), nu=16, nv=8), 'face', mask=HM, anchor=pc)
-    m.add(ellipsoid(c + (0, 0, 0.14), (0.42, 0.42, 0.14), nu=10, nv=6), 'boss', mask=HM, anchor=pc)
-    m.add(box(c + (0, 0, -0.35), (1.0, 0.16, 0.16), ax), 'boss', mask=HM, anchor=pc)
-    m.add(box(c + (0, 0, -0.18), (0.16, 0.16, 0.5), ax), 'boss', mask=HM, anchor=pc)
-    return emit('acc_shield', m, {'face': (120, 84, 52), 'boss': (222, 176, 62)})
+    c = pc + np.array([out[0] * 0.5, 0.3, 1.0]); ax = (np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0]))
+    R = 1.5
+    m.add(lathe([(0, 0.15), (0.45, 0.145), (1.0, 0.12), (1.4, 0.085), (R, 0.06), (R, -0.06), (0, -0.08)], c, ax, nu=28), 'face', mask=HM, anchor=pc)
+    m.add(lathe([(0, 0.3), (0.2, 0.28), (0.36, 0.22), (0.42, 0.15), (0.42, 0.12), (0, 0.12)], c, ax, nu=18), 'boss', mask=HM, anchor=pc)
+    rim = [c + (R * np.cos(2 * np.pi * i / 32), R * np.sin(2 * np.pi * i / 32), 0.0) for i in range(32)]
+    m.add(tube(rim, 0.085, closed=True, n=8, hints=[(np.cos(2 * np.pi * i / 32), np.sin(2 * np.pi * i / 32), 0) for i in range(32)]), 'rim', mask=HM, anchor=pc)
+    for k in range(8):
+        a_ = np.pi * k / 8 + np.pi / 16
+        d = np.array([np.cos(a_), np.sin(a_), 0.0]); nrm = np.array([-np.sin(a_), np.cos(a_), 0.0])
+        m.add(box(c + (0, 0, 0.125), (2.6, 0.045, 0.03), [d, nrm, (0, 0, 1.0)]) if False else box(c + d * 0 + (0, 0, 0.125), (2.7, 0.04, 0.03), [d, nrm, np.array([0, 0, 1.0])]), 'plank', mask=HM, anchor=pc)
+    m.add(box(c + (0, 0, -0.16), (1.1, 0.17, 0.12), [ax[0], ax[1], ax[2]]), 'strap', mask=HM, anchor=pc)
+    return emit('acc_shield', m, {'face': (128, 88, 54), 'boss': (150, 154, 162), 'rim': (96, 100, 110), 'plank': (86, 56, 34), 'strap': (60, 38, 24)})
 res['shield'] = shield()
 
 def bow():
@@ -519,26 +650,37 @@ res['bow'] = bow()
 
 def axe():
     m = Mesh(); pc, f, n, out = hand_frame(-1)
-    a, l, t = basis((out[0] * 0.30, 0.78, 0.55)); ax = [l, a, t]
+    a, l, t = basis((out[0] * 0.30, 0.78, 0.55)); ax = (l, a, t)
     A = lambda k, s=0.0: pc + a * k + l * s
-    m.add(box(A(1.6), (0.24, 4.6, 0.24), ax), 'wood', mask=HM, anchor=pc)
-    m.add(box(A(3.6, 0.0), (0.34, 1.5, 0.45), ax), 'steel', mask=HM, anchor=pc)
-    m.add(box(A(3.6, -0.55), (0.9, 1.5, 0.12), ax), 'steel', mask=HM, anchor=pc)
-    m.add(box(A(3.6, -1.05), (0.12, 1.9, 0.1), ax), 'edge', mask=HM, anchor=pc)
-    return emit('acc_axe', m, {'wood': (120, 80, 44), 'steel': (176, 180, 188), 'edge': (226, 230, 236)})
+    hp = [A(-0.6 + 4.9 * i / 8) for i in range(9)]
+    m.add(tube(hp, [0.12, 0.11, 0.105, 0.11, 0.115, 0.115, 0.11, 0.105, 0.1], n=8), 'wood', mask=HM, anchor=pc)
+    m.add(ellipsoid(A(-0.62), (0.15, 0.2, 0.15), nu=8, nv=6), 'wood', mask=HM, anchor=pc)
+    m.add(box(A(3.75), (0.3, 0.7, 0.3), ax), 'steel', mask=HM, anchor=pc)                      # yuva
+    prof = [(-0.25, 0.15), (0.25, 0.15), (0.25, -0.12), (0.55, -0.5), (0.9, -1.05), (0.7, -1.22), (0.35, -1.3), (0.0, -1.33),
+            (-0.35, -1.3), (-0.7, -1.22), (-0.9, -1.05), (-0.55, -0.5), (-0.25, -0.12)]
+    prof = [(k, s) for (k, s) in prof]
+    sp = [(s, k) for (k, s) in prof]                                                            # (l yönü, a yönü)
+    inner = [(0.72 * s - 0.0, 0.72 * k) for (s, k) in sp]
+    m.add(prism(sp, A(3.75), ax, 0.045), 'edge', mask=HM, anchor=pc)
+    m.add(prism([(s * 0.78 - 0.08, k * 0.78) for (s, k) in sp], A(3.75), ax, 0.15), 'steel', mask=HM, anchor=pc)
+    m.add(box(A(3.75, 0.28), (0.26, 0.42, 0.2), ax), 'steel', mask=HM, anchor=pc)              # arka çıkıntı
+    return emit('acc_axe', m, {'wood': (120, 80, 44), 'steel': (150, 154, 162), 'edge': (216, 222, 230)})
 res['axe'] = axe()
 
 def staff():
     m = Mesh(); pc, f, n, out = hand_frame(-1)
     a = unit((out[0] * 0.05, 1.0, 0.04)); a_, l, t = basis(a); ax = [l, a, t]
-    kb = (-8.3 - pc[1]) / a[1]; kt = 4.6                 # alt uç yere değer
-    L = kt - kb
-    m.add(box(pc + a * (kb + kt) / 2, (0.24, L, 0.24), ax), 'wood', mask=HM, anchor=pc)
+    kb = (-8.3 - pc[1]) / a[1]; kt = 4.6
+    M_ = 10; ks = [kb + (kt - kb) * i / (M_ - 1) for i in range(M_)]
+    rs = [0.1 + 0.025 * np.sin(i * 1.3) + 0.03 * (i / (M_ - 1)) for i in range(M_)]
+    m.add(tube([pc + a * k for k in ks], rs, n=8), 'wood', mask=HM, anchor=pc)
     top = pc + a * kt
-    for s_ in (-1, 1):
-        m.add(box(top + l * s_ * 0.25 + a * 0.05, (0.1, 0.9, 0.1), ax), 'wood', mask=HM, anchor=pc)
-    m.add(ellipsoid(top + a * 0.35, (0.4, 0.4, 0.4), nu=10, nv=6), 'gem', mask=HM, anchor=pc)
-    return emit('acc_staff', m, {'wood': (100, 66, 38), 'gem': (80, 150, 220)})
+    ring_ = [top + a * 0.55 + l * 0.38 * np.cos(2 * np.pi * i / 16) + a * 0.42 * np.sin(2 * np.pi * i / 16) for i in range(16)]
+    m.add(tube(ring_, 0.06, closed=True, n=6), 'wood', mask=HM, anchor=pc)
+    for s_ in (-1, 1): m.add(tube([top, top + a * 0.25 + l * s_ * 0.2, top + a * 0.45 + l * s_ * 0.36], 0.07, n=6), 'wood', mask=HM, anchor=pc)
+    m.add(ellipsoid(top + a * 0.55, (0.27, 0.34, 0.27), axes=[l, a, t], nu=12, nv=8), 'gem', mask=HM, anchor=pc)
+    m.add(box(pc + a * 0.45, (0.17, 0.1, 0.17), ax), 'trim', mask=HM, anchor=pc)
+    return emit('acc_staff', m, {'wood': (100, 66, 38), 'gem': (80, 150, 220), 'trim': (180, 150, 70)})
 res['staff'] = staff()
 
 def stethoscope():
@@ -563,15 +705,19 @@ res['stethoscope'] = stethoscope()
 
 def medbag():
     m = Mesh(); pc, f, n, out = hand_frame(1)
-    ax = [(1.0, 0, 0), (0, 1.0, 0), (0, 0, 1.0)]
+    ax = (np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0]))
     cy = pc[1] - 0.45 - 0.6; c = np.array([pc[0], cy, pc[2]])
-    m.add(box(c, (1.9, 1.2, 0.8), ax), 'case', mask=HM, anchor=pc)
+    m.add(prism(rrect(1.9, 1.2, 0.16), c, ax, 0.8), 'case', mask=HM, anchor=pc)
+    m.add(prism(rrect(1.94, 0.04, 0.01, 1), c + (0, 0.2, 0), ax, 0.84), 'seam', mask=HM, anchor=pc)
     top = cy + 0.6
-    hp = [(pc[0] - 0.6, top, pc[2]), (pc[0] - 0.2, pc[1] - 0.1, pc[2]), (pc[0] + 0.2, pc[1] - 0.1, pc[2]), (pc[0] + 0.6, top, pc[2])]
-    m.add(tube(spline(hp, 4), 0.06, n=6), 'handle', mask=HM, anchor=pc)
-    m.add(box(c + (0, 0, 0.41), (0.56, 0.16, 0.05), ax), 'cross', mask=HM, anchor=pc)
-    m.add(box(c + (0, 0, 0.41), (0.16, 0.56, 0.05), ax), 'cross', mask=HM, anchor=pc)
-    return emit('acc_medbag', m, {'case': (232, 232, 236), 'handle': (40, 40, 46), 'cross': (200, 40, 40)})
+    hp = [(pc[0] - 0.55, top, pc[2]), (pc[0] - 0.42, top + 0.28, pc[2]), (pc[0] - 0.2, pc[1] - 0.1, pc[2]), (pc[0] + 0.2, pc[1] - 0.1, pc[2]), (pc[0] + 0.42, top + 0.28, pc[2]), (pc[0] + 0.55, top, pc[2])]
+    m.add(tube(spline(hp, 4), 0.065, n=6), 'handle', mask=HM, anchor=pc)
+    m.add(box((pc[0], pc[1] - 0.1, pc[2]), (0.5, 0.2, 0.2), ax), 'grip', mask=HM, anchor=pc)
+    m.add(prism(circ(0.36, 18), c + (0, -0.12, 0), ax, 0.03, z0=0.41), 'white', mask=HM, anchor=pc)
+    m.add(box(c + (0, -0.12, 0.43), (0.44, 0.14, 0.03), ax), 'cross', mask=HM, anchor=pc)
+    m.add(box(c + (0, -0.12, 0.43), (0.14, 0.44, 0.03), ax), 'cross', mask=HM, anchor=pc)
+    for sx in (-0.55, 0.55): m.add(box(c + (sx, 0.2, 0.42), (0.14, 0.12, 0.05), ax), 'clasp', mask=HM, anchor=pc)
+    return emit('acc_medbag', m, {'case': (232, 232, 236), 'seam': (190, 190, 198), 'handle': (40, 40, 46), 'grip': (60, 60, 68), 'white': (250, 250, 250), 'cross': (200, 40, 40), 'clasp': (190, 150, 60)})
 res['medbag'] = medbag()
 
 def schoolbag():
