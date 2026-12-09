@@ -196,7 +196,18 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
       try {
         const minor = body.years() < 18, ids = CLIPS.filter(c => chosen.has(c.id) && !(c.adult && minor)).map(c => c.id);
         if (minor && CLIPS.some(c => chosen.has(c.id) && c.adult)) toast('18 yaş altı karakterde yetişkin hareketleri dışa aktarılmaz.');
-        const name = `${Math.round(body.years())}yas_${body.p.gender < 0.5 ? 'kadin' : 'erkek'}.${fmt}`;
+        const exportLang = window.MH_I18N?.language || (localStorage.getItem('mh3d.language') || navigator.language || 'en').slice(0,2).toLowerCase();
+        const fileWords = {
+          en: { years: 'yearsold', female: 'female', male: 'male' },
+          tr: { years: 'yas', female: 'kadin', male: 'erkek' },
+          es: { years: 'anos', female: 'mujer', male: 'hombre' },
+          pt: { years: 'anos', female: 'mulher', male: 'homem' },
+          ru: { years: 'let', female: 'zhenshchina', male: 'muzhchina' },
+          fr: { years: 'ans', female: 'femme', male: 'homme' },
+          id: { years: 'tahun', female: 'wanita', male: 'pria' }
+        };
+        const words = fileWords[exportLang] || fileWords.en;
+        const name = `${Math.round(body.years())}${words.years}_${body.p.gender < 0.5 ? words.female : words.male}.${fmt}`;
         const out = await buildGLB(view, ids, fmt === 'glb');
         const msg = await (fmt === 'glb' ? saveGLB(out, name) : saveGLTF(out, name));
         toast(msg + (ids.length ? ` (${ids.length} hareket)` : ' (hareketsiz)'));
