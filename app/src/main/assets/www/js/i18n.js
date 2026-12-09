@@ -208,6 +208,7 @@
     });
     observer.observe(document.body,{childList:true,subtree:true,characterData:true});
   }
+  window.MH_I18N = { language: lang, translate: tr };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',init,{once:true});
   else init();
 })();
