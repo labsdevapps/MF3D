@@ -238,14 +238,6 @@ export function parseWish(text) {
   else if (has('esofman') || seq('spor', 'kiyafet') || seq('spor', 'takim')) ov.pref.suit = 'sport';
   else if (has('kimono')) ov.pref.suit = 'kimono';
   else if (has('tunik')) ov.pref.suit = 'tunic';
-  else if (has('bikini')) ov.pref.suit = 'bikini';
-  else if (has('tankini')) ov.pref.suit = 'tankini';
-  else if (has('hasema', 'burkini')) ov.pref.suit = 'rash';
-  else if (seq('deniz', 'sortu')) ov.pref.suit = 'board';
-  else if (seq('yuzme', 'tisort')) ov.pref.suit = 'swimshirt';
-  else if (has('mayo')) ov.pref.suit = 'swim';
-  else if (seq('plaj', 'elbise')) ov.pref.suit = 'beach';
-  else if (seq('gece', 'elbise') || has('balo')) ov.pref.suit = 'evening';
   else if (seq('takim', 'elbise') || has('smokin', 'kostum', 'ceket', 'resmi', 'takim') || T.includes('sik')) ov.pref.suit = 'elegant';
   else if (has('elbise')) ov.pref.suit = 'dress';
   else if (has('gunluk', 'rahat', 'tisort', 'gomlek', 'kazak', 'casual')) ov.pref.suit = 'casual';
