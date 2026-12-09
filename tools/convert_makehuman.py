@@ -476,6 +476,18 @@ ACC_META = {
     'acc_phone': ('acc_held', 'unisex', 'ca', 'Telefon'),
     'acc_tablet': ('acc_held', 'unisex', 'ca', 'Tablet'),
     'acc_backpack': ('acc_other', 'unisex', 'ca', 'Sırt çantası'),
+    'acc_diving': ('acc_face', 'unisex', 'ca', 'Dalış gözlüğü'),
+    'acc_vr': ('acc_face', 'unisex', 'a', 'VR gözlüğü'),
+    'acc_hoop': ('acc_ear', 'female', 'a', 'Halka küpe'),
+    'acc_tie': ('acc_neck', 'male', 'a', 'Kravat'),
+    'acc_bowtie': ('acc_neck', 'male', 'ca', 'Papyon'),
+    'acc_ring': ('acc_hand', 'unisex', 'a', 'Yüzük'),
+    'acc_gloves': ('acc_hand', 'unisex', 'ca', 'Eldiven'),
+    'acc_laptop': ('acc_held', 'unisex', 'a', 'Laptop'),
+    'acc_umbrella': ('acc_held', 'unisex', 'ca', 'Şemsiye'),
+    'acc_bottle': ('acc_held', 'unisex', 'b', 'Biberon'),
+    'acc_handbag': ('acc_other', 'female', 'a', 'Çanta'),
+    'acc_belt': ('acc_other', 'unisex', 'a', 'Kemer'),
 }
 def acc_extra(name):
     if not name.startswith('acc_'): return {}

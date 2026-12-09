@@ -752,6 +752,196 @@ def teddy():
     return emit('acc_teddy', m, {'bear': (156, 102, 60)})
 res['teddy'] = teddy()
 
+# ====== tur 5: "Yakında" listesindeki parçalar ======
+N = np.zeros((nB, 3))
+for f in faces:
+    a_, b_, c_ = P[f[0]], P[f[1]], P[f[2]]
+    nn_ = np.cross(b_ - a_, c_ - a_)
+    for v_ in f: N[v_] += nn_
+N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+if N[np.argmax(Z)][2] < 0: N = -N
+EYE3 = np.eye(3)
+
+def head_loop(y, add=0.05):
+    zb = mn(Z[H], -1.0); zf = zEye + 0.03; cz = (zf + zb) / 2; rz = (zf - zb) / 2 + add; K = 36; path, hints = [], []
+    for i in range(K):
+        t = 2 * np.pi * i / K
+        path.append(((hx + add) * np.sin(t), y, cz + rz * np.cos(t))); hints.append((np.sin(t), 0.0, np.cos(t)))
+    return path, hints, cz
+
+def diving():
+    m = Mesh(); zf = zEye + TUNE['lens_front']
+    ring_ = [(u, eyeY + v, zf) for (u, v) in rrect(1.75, 0.86, 0.3, 4)]
+    m.add(tube(ring_, 0.075, closed=True, n=6, hints=[(0, 0, 1.0)] * len(ring_)), 'frame')
+    m.add(prism(rrect(1.62, 0.72, 0.24, 4), (0, eyeY, zf), EYE3, 0.04, z0=0.0), 'glass')
+    m.add(ellipsoid((0, eyeY - 0.28, zf - 0.04), (0.3, 0.2, 0.15), nu=10, nv=6), 'skirt')
+    path, hints, cz = head_loop(eyeY + 0.08)
+    m.add(tube(path, 0.06, closed=True, n=6, hints=hints), 'strap', mode='deform', mask=ishead)
+    return emit('acc_diving', m, {'frame': (30, 120, 190), 'glass': (110, 190, 230), 'skirt': (24, 28, 34), 'strap': (24, 28, 34)})
+res['diving'] = diving()
+
+def vr():
+    m = Mesh(); zf = zEye + TUNE['lens_front']; cz0 = zf + 0.28
+    m.add(prism(rrect(2.0, 1.0, 0.3, 4), (0, eyeY, cz0), EYE3, 0.56), 'body')
+    m.add(prism(rrect(1.9, 0.9, 0.26, 4), (0, eyeY, cz0), EYE3, 0.02, z0=0.285), 'plate')
+    m.add(prism(circ(0.07, 10), (-0.55, eyeY, cz0), EYE3, 0.02, z0=0.3), 'cam')
+    m.add(prism(circ(0.07, 10), (0.55, eyeY, cz0), EYE3, 0.02, z0=0.3), 'cam')
+    path, hints, cz = head_loop(eyeY + 0.05, 0.07)
+    m.add(tube(path, 0.1, closed=True, n=6, hints=hints), 'strap', mode='deform', mask=ishead)
+    zb = mn(Z[H], -1.0)
+    m.add(tube(spline([(0, eyeY + 0.5, zf), (0, top + 0.07, cz + 0.2), (0, eyeY + 0.1, zb - 0.02)], 6), 0.07, n=6), 'strap', mode='deform', mask=ishead)
+    return emit('acc_vr', m, {'body': (236, 238, 242), 'plate': (22, 24, 30), 'cam': (70, 74, 86), 'strap': (210, 214, 220)})
+res['vr'] = vr()
+
+def hoop():
+    m = Mesh()
+    for s in (-1, 1):
+        xs = head_x(lobeY + 0.1, earZ, 0.2, 0.5) + 0.06
+        c = np.array([s * xs, lobeY - 0.2, earZ])
+        K = 24; path = [c + (0.3 * np.cos(2 * np.pi * i / K), 0.3 * np.sin(2 * np.pi * i / K), 0) for i in range(K)]
+        m.add(tube(path, 0.04, closed=True, n=6, hints=[(np.cos(2 * np.pi * i / K), np.sin(2 * np.pi * i / K), 0) for i in range(K)]), 'gold', mask=ishead, anchor=c + (0, 0.3, 0))
+    return emit('acc_hoop', m, {'gold': (222, 176, 62)})
+res['hoop'] = hoop()
+
+def tie():
+    m = Mesh(); y0 = nbase - 0.2; zf = lambda y: torso_z(0, y, front=True, dx=0.4) + 0.07; MK = isneck | istorso
+    for ya, yb, w in ((y0 - 0.15, y0 - 0.85, 0.30), (y0 - 0.85, y0 - 2.2, 0.54), (y0 - 2.2, y0 - 2.55, 0.36), (y0 - 2.55, y0 - 2.8, 0.16)):
+        ys = np.linspace(ya, yb, 4)
+        m.add(band(spline([(0, y, zf(y)) for y in ys], 3), w, 0.07), 'tie', mode='deform', mask=MK)
+    for yy in (y0 - 1.1, y0 - 1.5, y0 - 1.9):
+        m.add(box((0, yy, zf(yy) + 0.045), (0.5, 0.09, 0.025), EYE3), 'stripe', mask=MK, anchor=(0, yy, zf(yy)))
+    m.add(ellipsoid((0, y0, zf(y0) + 0.05), (0.24, 0.2, 0.15), nu=10, nv=8), 'knot', mask=MK, anchor=(0, y0, zf(y0)))
+    yn = nbase + 0.3; K = 28; path, hints = [], []
+    for i in range(K):
+        t = 2 * np.pi * i / K; r = surf_r(yn, t) + 0.06
+        path.append((r * np.sin(t), yn, ncz + r * np.cos(t))); hints.append((np.sin(t), 0.0, np.cos(t)))
+    m.add(tube(path, 0.06, closed=True, n=6, hints=hints), 'knot', mode='deform', mask=MK)
+    return emit('acc_tie', m, {'tie': (176, 32, 44), 'stripe': (230, 200, 200), 'knot': (140, 24, 36)})
+res['tie'] = tie()
+
+def bowtie():
+    m = Mesh(); yb = nbase + 0.18; zb_ = ncz + surf_r(yb, 0.0) + 0.1; c = np.array([0, yb, zb_])
+    for s in (-1, 1):
+        prof = [(0.06 * s, 0.07), (0.6 * s, 0.30), (0.68 * s, 0.0), (0.6 * s, -0.30), (0.06 * s, -0.07)]
+        m.add(prism(prof, c, EYE3, 0.1), 'bow', mask=isneck, anchor=c)
+        m.add(prism([(u * 0.8, v * 0.6) for u, v in prof], c, EYE3, 0.03, z0=0.06), 'fold', mask=isneck, anchor=c)
+    m.add(ellipsoid(c + (0, 0, 0.02), (0.14, 0.14, 0.11), nu=10, nv=8), 'knot', mask=isneck, anchor=c)
+    K = 28; path, hints = [], []
+    for i in range(K):
+        t = 2 * np.pi * i / K; r = surf_r(yb, t) + 0.05
+        path.append((r * np.sin(t), yb, ncz + r * np.cos(t))); hints.append((np.sin(t), 0.0, np.cos(t)))
+    m.add(tube(path, 0.05, closed=True, n=6, hints=hints), 'knot', mode='deform', mask=isneck | istorso)
+    return emit('acc_bowtie', m, {'bow': (150, 30, 54), 'fold': (118, 22, 42), 'knot': (110, 20, 38)})
+res['bowtie'] = bowtie()
+
+def ring_acc():
+    m = Mesh(); fi = np.where((np.array(bone) == 'finger4-1') & (X > 0.3))[0]
+    if fi.size < 4: fi = np.where((np.array(bone) == 'finger3-1') & (X > 0.3))[0]
+    pc, f, n, out = hand_frame(1)
+    c = P[fi].mean(0); axis = f - n * (n @ f) * 0 ; axis = axis / np.linalg.norm(axis)
+    sec = fi[np.abs((P[fi] - c) @ axis) < 0.12]
+    d = P[sec] - c; d = d - np.outer(d @ axis, axis)
+    back = -n; u = back - axis * (back @ axis); u /= np.linalg.norm(u); v = np.cross(axis, u)
+    prim, rr = ring_fit(c, axis, u, v, d, 0.13, 0.025)
+    m.add(prim, 'gold', mode='deform', mask=ishand)
+    top_ = c + u * (rr[0] + 0.02)
+    m.add(ellipsoid(top_, (0.07, 0.07, 0.07), axes=[axis, v, u], nu=10, nv=6), 'gem', mask=ishand, anchor=c)
+    m.add(ellipsoid(top_ - u * 0.02, (0.085, 0.085, 0.04), axes=[axis, v, u], nu=10, nv=6), 'gold', mask=ishand, anchor=c)
+    return emit('acc_ring', m, {'gold': (222, 176, 62), 'gem': (80, 160, 235)})
+res['ring'] = ring_acc()
+
+def gloves():
+    m = Mesh()
+    for sgn in (-1, 1):
+        wi = np.where(iswrist & (sgn * X > 0.3))[0]; wc = P[wi].mean(0)
+        near = np.linalg.norm(P - wc, axis=1)
+        sel = (ishand | iswrist | (isfore & (near < 0.85))) & (sgn * X > 0.3)
+        idx = np.where(sel)[0]; new = {v: i for i, v in enumerate(idx)}
+        cuff = lambda v: (near[v] < 0.85 and not ishand[v])
+        pos = [P[v] + N[v] * (0.095 if cuff(v) else 0.05) for v in idx]
+        fs = [f for f in faces if all(v in new for v in f)]
+        prim = (np.array(pos), [[new[v] for v in f] for f in fs], None)
+        # üçgen yön düzeltmesi: dışa bakan yüz için merkez geç
+        m.add((prim[0], prim[1], [prim[0].mean(0)] * len(prim[1])), 'glove', mode='deform', mask=ishand | isfore)
+        base = len(m.items) - len(idx)
+        for k, v in enumerate(idx):
+            if cuff(v): m.items[base + k] = (m.items[base + k][0], m.items[base + k][1], 'cuff')
+    return emit('acc_gloves', m, {'glove': (52, 42, 38), 'cuff': (150, 40, 44)})
+res['gloves'] = gloves()
+
+def laptop():
+    m = Mesh(); pc, f, n, out = hand_frame(1)
+    c = pc + np.array([0.12, -1.15, 0.0]); ax = (np.array([0, 0, 1.0]), np.array([0, 1.0, 0]), np.array([1.0, 0, 0]))
+    m.add(prism(rrect(3.2, 2.2, 0.14, 4), c, ax, 0.17), 'body', mask=HM, anchor=pc)
+    m.add(prism(circ(0.2, 16), c, ax, 0.012, z0=0.09), 'logo', mask=HM, anchor=pc)
+    m.add(prism(rrect(3.0, 0.05, 0.02, 1), c + (0, -1.0, 0), ax, 0.18), 'seam', mask=HM, anchor=pc)
+    m.add(prism(rrect(0.5, 0.05, 0.02, 1), c + (0, 1.0, 0), ax, 0.18), 'seam', mask=HM, anchor=pc)
+    return emit('acc_laptop', m, {'body': (198, 200, 206), 'logo': (240, 240, 244), 'seam': (120, 122, 130)})
+res['laptop'] = laptop()
+
+def umbrella():
+    m = Mesh(); pc, f, n, out = hand_frame(-1)
+    hk = [pc + (0, 0.05, 0.0), pc + (0, 0.5, 0.0), pc + (0, 0.82, 0.14), pc + (0, 0.95, 0.4), pc + (0, 0.82, 0.68), pc + (0, 0.55, 0.82)]
+    m.add(tube(spline(hk, 4), 0.095, n=8), 'handle', mask=HM, anchor=pc)
+    m.add(tube([pc + (0, -0.2, 0), pc + (0, -1.55, 0)], 0.045, n=6), 'shaft', mask=HM, anchor=pc)
+    secs, path = [], []
+    ys = [-1.5, -2.0, -3.0, -4.5, -6.2, -7.4, -7.9]; rs = [0.1, 0.2, 0.25, 0.23, 0.15, 0.06, 0.01]
+    for y, r in zip(ys, rs):
+        path.append(pc + (0, y, 0.0)); secs.append([(r * (1 + 0.14 * np.cos(8 * a)) * np.cos(a), r * (1 + 0.14 * np.cos(8 * a)) * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 16, endpoint=False)])
+    m.add(loft(path, secs, (np.array([1.0, 0, 0]), np.array([0, 0, 1.0]))), 'canopy', mask=HM, anchor=pc)
+    m.add(box(pc + (0, -3.6, 0), (0.54, 0.09, 0.54), EYE3), 'strap', mask=HM, anchor=pc)
+    m.add(ellipsoid(pc + (0, -7.95, 0), (0.05, 0.12, 0.05), nu=8, nv=6), 'shaft', mask=HM, anchor=pc)
+    return emit('acc_umbrella', m, {'handle': (90, 52, 30), 'shaft': (60, 62, 70), 'canopy': (40, 60, 120), 'strap': (30, 30, 36)})
+res['umbrella'] = umbrella()
+
+def bottle():
+    m = Mesh(); pc, f, n, out = hand_frame(1)
+    c = pc + np.array([0, 0.55, 0.15]); ax = (np.array([1.0, 0, 0]), np.array([0, 0, 1.0]), np.array([0, 1.0, 0]))
+    m.add(lathe([(0, -0.78), (0.3, -0.78), (0.42, -0.72), (0.43, -0.5), (0.43, 0.35), (0.38, 0.5), (0.3, 0.58)], c, ax, nu=20), 'bottle', mask=HM, anchor=pc)
+    m.add(lathe([(0.31, 0.56), (0.48, 0.6), (0.48, 0.78), (0.3, 0.8)], c, ax, nu=20), 'cap', mask=HM, anchor=pc)
+    m.add(lathe([(0.26, 0.78), (0.2, 0.96), (0.14, 1.12), (0.09, 1.22), (0.0, 1.25)], c, ax, nu=16), 'nipple', mask=HM, anchor=pc)
+    for k in range(5):
+        y = -0.5 + k * 0.17
+        m.add(box(c + (0, y, 0.43), (0.18 if k % 2 == 0 else 0.1, 0.02, 0.012), EYE3), 'mark', mask=HM, anchor=pc)
+    return emit('acc_bottle', m, {'bottle': (214, 232, 246), 'cap': (240, 150, 180), 'nipple': (246, 206, 130), 'mark': (90, 140, 200)})
+res['bottle'] = bottle()
+
+def handbag():
+    m = Mesh(); yh = 0.2
+    tsel = TR[np.abs(Y[TR] - yh) < 0.4]
+    tx = mx(X[tsel], 1.7); hz = float(Z[tsel].mean())
+    c = np.array([tx + 0.3, yh - 0.35, hz]); ax = (np.array([0, 0, 1.0]), np.array([0, 1.0, 0]), np.array([1.0, 0, 0]))
+    m.add(prism(rrect(1.4, 1.0, 0.2, 4), c, ax, 0.46), 'bag', mask=istorso, anchor=c)
+    m.add(prism(rrect(1.44, 0.46, 0.14, 3), c + (0, 0.28, 0), ax, 0.5), 'flap', mask=istorso, anchor=c)
+    m.add(prism(circ(0.07, 10), c + (0.0, 0.12, 0), ax, 0.03, z0=0.26), 'clasp', mask=istorso, anchor=c)
+    pts = [(tx + 0.1, 0.7, hz)]
+    for s in np.linspace(0, 1, 6):
+        x = tx * 0.9 * (1 - s) - 1.2 * s; y = 0.7 + 4.8 * s
+        pts.append((x, y, torso_z(x, y, True, dx=0.5) + 0.08))
+    pts.append((-1.2, 5.7, ncz))
+    for s in np.linspace(1, 0, 6):
+        x = tx * 0.9 * (1 - s) - 1.2 * s; y = 0.7 + 4.8 * s
+        pts.append((x, y, torso_z(x, y, False, dx=0.5) - 0.08))
+    pts.append((tx + 0.1, 0.7, hz))
+    m.add(band(spline(pts, 4), 0.3, 0.07), 'strap', mode='deform', mask=istorso | isneck)
+    return emit('acc_handbag', m, {'bag': (176, 54, 74), 'flap': (146, 40, 60), 'clasp': (222, 176, 62), 'strap': (70, 40, 36)})
+res['handbag'] = handbag()
+
+def belt():
+    m = Mesh(); yb = 1.25; sel = TR[np.abs(Y[TR] - yb) < 0.15]
+    cz = float(Z[sel].mean()); K = 40; path, hints = [], []
+    for i in range(K):
+        t = 2 * np.pi * i / K; dx = X[sel]; dz = Z[sel] - cz
+        th = np.arctan2(dx, dz); dd = np.abs((th - t + np.pi) % (2 * np.pi) - np.pi)
+        r = float(np.hypot(dx, dz)[dd < 0.35].max()) if (dd < 0.35).any() else 1.0
+        r += 0.07; path.append((r * np.sin(t), yb, cz + r * np.cos(t))); hints.append((np.sin(t), 0.0, np.cos(t)))
+    m.add(tube(path, 0.09, closed=True, n=8, hints=hints), 'belt', mode='deform', mask=istorso)
+    bz = path[0][2]
+    m.add(prism(rrect(0.5, 0.36, 0.05, 2), (0, yb, bz + 0.05), EYE3, 0.07), 'buckle', mask=istorso, anchor=(0, yb, bz))
+    m.add(prism(rrect(0.3, 0.2, 0.03, 2), (0, yb, bz + 0.05), EYE3, 0.02, z0=0.045), 'belt', mask=istorso, anchor=(0, yb, bz))
+    return emit('acc_belt', m, {'belt': (60, 38, 28), 'buckle': (210, 176, 80)})
+res['belt'] = belt()
+
 # ---- önizleme: ön, yan ve kafa yakını ----
 if PREV:
     from PIL import ImageDraw

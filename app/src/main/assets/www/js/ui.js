@@ -154,15 +154,7 @@ $('#camReset').onclick = () => { if (window.mh && window.mh.view) window.mh.view
 // Cinsiyet: f kadın, m erkek, u unisex. Yaş grubu: b bebek 0-3, c çocuk 4-12, a yetişkin 13+
 // Gerçek parçaların türü, cinsiyeti, yaşı ve adı tools/convert_makehuman.py içindeki ACC_META tablosundadır.
 const ACC_TYPES = [['acc_face', 'Yüz'], ['acc_ear', 'Kulak'], ['acc_neck', 'Boyun'], ['acc_hand', 'El'], ['acc_held', 'Elde'], ['acc_weapon', 'Silah'], ['acc_other', 'Diğer']];
-const ACC_SOON = {   // henüz üretilmemiş parçalar: [ad, cinsiyet, yaş grupları]
-  acc_face: [['Maske', 'u', 'ca'], ['Dalış gözlüğü', 'u', 'ca'], ['VR gözlüğü', 'u', 'a']],
-  acc_ear: [['Halka küpe', 'f', 'a'], ['Kulaklık', 'u', 'ca']],
-  acc_neck: [['Eşarp', 'u', 'ca'], ['Kravat', 'm', 'a'], ['Papyon', 'm', 'ca'], ['Önlük', 'u', 'b']],
-  acc_hand: [['Bilezik', 'f', 'ca'], ['Yüzük', 'u', 'a'], ['Eldiven', 'u', 'ca']],
-  acc_held: [['Kitap', 'u', 'ca'], ['Laptop', 'u', 'a'], ['Şemsiye', 'u', 'ca'], ['Bardak', 'u', 'ca'], ['Biberon', 'u', 'b']],
-  acc_weapon: [['Kılıç', 'u', 'a'], ['Kalkan', 'u', 'a'], ['Yay', 'u', 'a']],
-  acc_other: [['Çanta', 'f', 'a'], ['Kemer', 'u', 'a'], ['Emzik', 'u', 'b']]
-};
+const ACC_SOON = {};   // henüz üretilmemiş parça kalmadı; yenileri buraya [ad, cinsiyet, yaş grupları] olarak eklenir
 const ACC_SEX = { f: 'kadın', m: 'erkek', u: 'unisex' };
 const ACC_AGE = { b: 'bebek', c: 'çocuk', a: 'yetişkin' };
 const SEXC = { female: 'f', male: 'm', unisex: 'u' };
