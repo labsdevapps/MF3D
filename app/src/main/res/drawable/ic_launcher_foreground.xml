@@ -1,10 +1,31 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#4F8CFF" android:pathData="M47.8,30.1a6.2,6.2 0 1,0 12.4,0a6.2,6.2 0 1,0 -12.4,0"/>
-    <path android:fillColor="#4F8CFF" android:strokeColor="#4F8CFF" android:strokeWidth="1.7" android:strokeLineJoin="round" android:pathData="M45.7,40.1L62.3,40.1L64,60L44,60Z"/>
-    <path android:strokeColor="#4F8CFF" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M47.4,42.6L39.1,61.7"/>
-    <path android:strokeColor="#4F8CFF" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M60.6,42.6L68.9,61.7"/>
-    <path android:strokeColor="#4F8CFF" android:strokeWidth="5.8" android:strokeLineCap="round" android:pathData="M49,58.4L48.2,81.6"/>
-    <path android:strokeColor="#4F8CFF" android:strokeWidth="5.8" android:strokeLineCap="round" android:pathData="M59,58.4L59.8,81.6"/>
+    <!-- Low-poly head silhouette -->
+    <path android:fillColor="#087BFA" android:pathData="M54,12 L67,17 L76,28 L79,40 L76,49 L70,58 L62,64 L54,67 L46,64 L38,58 L32,49 L29,40 L32,28 L41,17 Z"/>
+    <!-- Ear facets -->
+    <path android:fillColor="#16C8FF" android:pathData="M31,37 L24,33 L21,39 L24,49 L32,53 L35,46 Z"/>
+    <path android:fillColor="#0757D8" android:pathData="M77,37 L84,33 L87,39 L84,49 L76,53 L73,46 Z"/>
+    <!-- Head polygon facets -->
+    <path android:fillColor="#20D8FF" android:pathData="M54,12 L41,17 L32,28 L54,29 Z"/>
+    <path android:fillColor="#139BFA" android:pathData="M54,12 L67,17 L76,28 L54,29 Z"/>
+    <path android:fillColor="#0874E8" android:pathData="M32,28 L29,40 L38,58 L44,43 L54,29 Z"/>
+    <path android:fillColor="#0648BD" android:pathData="M54,29 L44,43 L54,67 L64,43 Z"/>
+    <path android:fillColor="#063A9E" android:pathData="M54,29 L76,28 L79,40 L70,58 L64,43 Z"/>
+    <path android:fillColor="#0B5BD1" android:pathData="M38,58 L46,64 L54,67 L54,67 L54,48 L44,43 Z"/>
+    <path android:fillColor="#052D80" android:pathData="M64,43 L54,48 L54,67 L62,64 L70,58 Z"/>
+    <!-- Neck -->
+    <path android:fillColor="#0876E8" android:pathData="M44,57 L64,57 L68,75 L54,83 L40,75 Z"/>
+    <path android:fillColor="#0645B4" android:pathData="M54,57 L64,57 L68,75 L54,83 Z"/>
+    <!-- Angular shoulders and upper torso -->
+    <path android:fillColor="#087BFA" android:pathData="M40,68 L29,72 L18,80 L13,91 L25,96 L54,96 L54,82 Z"/>
+    <path android:fillColor="#0756D4" android:pathData="M68,68 L79,72 L90,80 L95,91 L83,96 L54,96 L54,82 Z"/>
+    <path android:fillColor="#13B9FF" android:pathData="M40,68 L29,72 L18,80 L37,83 L54,82 Z"/>
+    <path android:fillColor="#0B91F2" android:pathData="M29,72 L37,83 L25,96 L13,91 L18,80 Z"/>
+    <path android:fillColor="#0645B4" android:pathData="M68,68 L79,72 L90,80 L71,83 L54,82 Z"/>
+    <path android:fillColor="#052F8E" android:pathData="M79,72 L71,83 L83,96 L95,91 L90,80 Z"/>
+    <path android:fillColor="#0870E8" android:pathData="M37,83 L54,82 L54,96 L25,96 Z"/>
+    <path android:fillColor="#063A9E" android:pathData="M71,83 L54,82 L54,96 L83,96 Z"/>
+    <!-- Fine luminous facet edges -->
+    <path android:fillColor="#00000000" android:strokeColor="#58DFFF" android:strokeAlpha="0.72" android:strokeWidth="0.65" android:pathData="M41,17 L54,29 L67,17 M32,28 L44,43 L54,29 L64,43 L76,28 M29,40 L44,43 L38,58 L54,67 L70,58 L64,43 L79,40 M44,43 L54,48 L64,43 M38,58 L46,64 L54,67 L62,64 L70,58 M40,68 L54,82 L68,68 M29,72 L37,83 L54,82 L71,83 L79,72 M18,80 L37,83 L25,96 M90,80 L71,83 L83,96 M54,82 L54,96"/>
 </vector>
