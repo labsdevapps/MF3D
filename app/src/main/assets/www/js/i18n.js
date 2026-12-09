@@ -10,7 +10,7 @@
   } catch (_) {}
 
   const phrases = {
-    'Language / Dil':'Language','Yüz & Saç':'Face & Hair','İstediğim karakter':'My Character','Yazdığımdan karakteri oluştur':'Create Character from Text',
+    'Language / Dil':'Language','Dil':'Language','Yüz & Saç':'Face & Hair','İstediğim karakter':'My Character','Yazdığımdan karakteri oluştur':'Create Character from Text',
     'Rastgele karakter oluştur':'Generate Random Character','Görünüm tipi':'Appearance','Yüz özellikleri':'Facial Features',
     'Göz rengi':'Eye Color','Saç rengi':'Hair Color','Kaş biçimi':'Eyebrow Style','Kaş rengi':'Eyebrow Color',
     'Kıyafet':'Clothing','Takım':'Outfit','Ayakkabı':'Shoes','Şapka':'Hat','Alt (pantolon/şort)':'Bottom (Pants/Shorts)',
@@ -19,7 +19,7 @@
     'Aksesuar':'Accessories','Hepsini göster':'Show All','Süzmeyi aç':'Enable Filter',
     'Kaydedilenler':'Saved Characters','Hazır karakterler':'Presets','Henüz kayıtlı karakter yok.':'No saved characters yet.',
     'Soldaki Kaydet butonuna bas.':'Tap the Save button on the left.','Hakkında':'About','Menü':'Menu',
-    '3B insan karakteri oluşturma ve GLB/GLTF olarak dışa aktarma uygulaması.':'A 3D human character creator with GLB/GLTF export.','Karakter verisi':'Character Data','Kıyafetler (CC BY)':'Clothing (CC BY)','Lisanslar':'Licenses','Yazılım':'Software',
+    '3B insan karakteri oluşturma ve GLB/GLTF olarak dışa aktarma uygulaması.':'A 3D human character creator with GLB/GLTF export.','Karakter verisi':'Character Data','Kurtarma ceketi ve pantolonu: Elvaerwyn, punkduck — CC BY 4.0':'Rescue jacket and trousers: Elvaerwyn, punkduck — CC BY 4.0','Erkek tulumu ve yarış tulumları: Elvaerwyn — CC BY':'Men’s coveralls and racing suits: Elvaerwyn — CC BY','Tenis elbisesi: punkduck — CC BY 3.0':'Tennis dress: punkduck — CC BY 3.0','Kaynak: makehumancommunity.org':'Source: makehumancommunity.org','three.js — © Three.js Authors, MIT lisansı.':'three.js — © Three.js Authors, MIT License.','Menüyü aç':'Open menu','Menüyü kapat':'Close menu','Paneli sürükle veya dokun':'Drag or tap the panel','Kıyafetler (CC BY)':'Clothing (CC BY)','Lisanslar':'Licenses','Yazılım':'Software',
     'Bu kıyafetler uygulama için dönüştürülerek değiştirilmiştir (model biçimi ve doku renkleri).':'These clothes were converted and modified for the app (model format and texture colors).',
     'Yaş':'Age','Cinsiyet':'Gender','Kilo':'Weight','Kas':'Muscle','Boy ayarı':'Height','Ten':'Skin','Vücut':'Body',
     'Yüzü sıfırla':'Reset Face','Yüze odaklan':'Focus Face','Kamerayı sıfırla':'Reset Camera','Karakteri kaydet':'Save Character',
@@ -33,7 +33,7 @@
     'Seçili karaktere göre:':'For selected character:',' yakında eklenecek.':' will be added soon.',
     'Bu hareket yalnızca 18 yaş ve üzeri karakterler için açıktır.':'This animation is only available for characters aged 18 and over.',
     '18 yaş altı karakterde yetişkin hareketleri dışa aktarılmaz.':'Adult animations are not exported for characters under 18.',
-    'Karakter hazır':'Character ready','Karakter oluşturulamadı:':'Could not create character:',
+    'Karakter hazır':'Character ready','Karakter oluşturulamadı:':'Could not create character:','Karakter oluşturulamadı: ':'Could not create character: ',
     'Önce istediğin karakteri yaz':'Describe the character first',
     'Yazıdan bir özellik anlaşılamadı, rastgele oluşturuldu.':'No character details were recognized; a random character was generated.',
     'Sil?':'Delete?','Bu karakter zaten kayıtlı':'This character is already saved','Düz ten':'Plain skin',
