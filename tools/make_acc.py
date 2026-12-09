@@ -356,46 +356,77 @@ def skirt(w0, h0, w1, h1, zfront, color, hc, r0=0.2, r1=0.26):
     n = len(A); fcs = [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
     return pos, fcs, [hc] * n
 
-def head_loop(y, add=0.05):
-    zb = mn(Z[H], -1.0); zf = zEye + 0.03; cz = (zf + zb) / 2; rz = (zf - zb) / 2 + add; K = 36; path, hints = [], []
+def head_loop(y, add=0.05, K=36):
+    """Kafayı verilen yükseklikte saran halka: her açıda gerçek kafa yüzeyini (+add) izler, havada kalmaz."""
+    mm = H[np.abs(Y[H] - y) < 0.10]
+    zf_, zb_ = float(Z[mm].max()), float(Z[mm].min()); cz = (zf_ + zb_) / 2
+    ang = np.arctan2(X[mm], Z[mm] - cz); rad = np.hypot(X[mm], Z[mm] - cz)
+    rs = []
     for i in range(K):
         t = 2 * np.pi * i / K
-        path.append(((hx + add) * np.sin(t), y, cz + rz * np.cos(t))); hints.append((np.sin(t), 0.0, np.cos(t)))
+        dd = np.abs((ang - t + np.pi) % (2 * np.pi) - np.pi); sel = dd < 0.3
+        rs.append(float(rad[sel].max()) if sel.any() else (zf_ - zb_) / 2)
+    rs = np.array(rs); rs = np.maximum(rs, np.maximum(np.roll(rs, 1), np.roll(rs, -1)))
+    rs = (np.roll(rs, 1) + rs + np.roll(rs, -1)) / 3 + add
+    path, hints = [], []
+    for i in range(K):
+        t = 2 * np.pi * i / K
+        path.append((rs[i] * np.sin(t), y, cz + rs[i] * np.cos(t))); hints.append((np.sin(t), 0.0, np.cos(t)))
     return path, hints, cz
 
+def loop_pt(path, cz, sx, x):
+    """Halkanın ön yarısında, x'i sx*x'e en yakın noktası (yan çubuğun halkaya tam oturması için)."""
+    best = min((i for i, q in enumerate(path) if q[2] > cz and q[0] * sx > 0), key=lambda i: abs(path[i][0] - sx * x))
+    return np.array(path[best])
 
+def skull_top(z, add=0.0):
+    """Kafa tepesinin (x≈0) verilen derinlikteki yüksekliği; seyrek ağ delikleri için geniş pencere."""
+    m_ = H[(AX[H] < 0.3) & (np.abs(Z[H] - z) < 0.3)]
+    return mx(Y[m_], top - 0.3) + add
+
+def skull_rear(y):
+    """Verilen yükseklikte kafanın arka yüzeyinin z'si (x≈0)."""
+    m_ = H[(AX[H] < 0.4) & (np.abs(Y[H] - y) < 0.2)]
+    return mn(Z[m_], mn(Z[H], -0.4))
 
 # ====== gözlükler ======
-def arms(m, color, w, h, xo=0.5):
+def arms(m, color, r, x0, anchor):
+    """Her sap tek bir boru: camın dış kenarından şakağı izleyerek kulağın üstünden geçer, arkasında aşağı kıvrılır."""
+    zf = zEye + TUNE['lens_front']; ya = eyeY + 0.10
+    ex = mx(AX[ears], hx); yh = (earTop + lobeY) / 2
     for s in (-1, 1):
-        x0, z0 = s * (eyeX + xo), zEye + TUNE['lens_front'] - 0.02
         pts = []
-        for i in range(5):
-            t = i / 4; z = z0 + (earZ - z0) * t; lin = x0 + (s * (hx + 0.04) - x0) * t
-            xx = s * max(abs(lin), head_x(eyeY + 0.08, z) + 0.04)
-            pts.append(np.array([xx, eyeY + 0.12 - 0.04 * t, z]))
-        for a, b in zip(pts[:-1], pts[1:]): m.add(rod(a, b, w, h), color)
+        for z in np.linspace(zf, earZ + 0.25, 6):
+            side = head_x(ya, z, 0.10, 0.2) + r + 0.01
+            pts.append(np.array([s * max(x0, side) if z > zf - 0.01 else s * side, ya, z]))
+        pts[0] = np.array([s * x0, eyeY + 0.12, zf])
+        pts.append(np.array([s * (ex + r + 0.02), ya - 0.02, earZ + 0.02]))                      # kulağın üstü
+        pts.append(np.array([s * (head_x(yh, earZ - 0.25, 0.1, 0.12) + r + 0.01), yh + 0.08, earZ - 0.25]))   # kulağın arkası
+        pts.append(np.array([s * (head_x(yh - 0.1, earZ - 0.4, 0.1, 0.12) + r + 0.01), yh - 0.1, earZ - 0.4]))
+        m.add(tube(spline(pts, 4), r, n=6), color, mask=ishead, anchor=anchor)
+
+def _frames(m, r, gap, h, lens=None, bridge_y=0.14, rr=0.14):
+    """Göz aralığına (2*eyeX) göre çerçeve genişliği: iki çerçeve arasında en az `gap` boşluk kalır."""
+    zf = zEye + TUNE['lens_front']; A = np.array([0, eyeY, zf])
+    wl = 2 * eyeX - gap - 2 * r
+    for s in (-1, 1):
+        if lens: m.add(prism(rrect(wl, h, rr, 5), (s * eyeX, eyeY, zf), EYE3, 0.03), lens, mask=ishead, anchor=A)
+        ring_ = [(s * eyeX + u, eyeY + v, zf) for (u, v) in rrect(wl, h, rr, 5)]
+        m.add(tube(ring_, r, closed=True, n=6, hints=[(0, 0, 1.0)] * len(ring_)), 'frame', mask=ishead, anchor=A)
+    xi = eyeX - wl / 2                                              # çerçevenin iç kenarı
+    m.add(tube(spline([(-xi - r, eyeY + bridge_y, zf), (0, eyeY + bridge_y + 0.03, zBridge + 0.04), (xi + r, eyeY + bridge_y, zf)], 5), r * 0.9, n=6), 'frame', mask=ishead, anchor=A)
+    arms(m, 'frame', r * 0.8, eyeX + wl / 2 + r, A)
 
 def sunglasses():
     m = Mesh(); zf = zEye + TUNE['lens_front']
     lens_c = lambda p: 'l0' if p[1] > eyeY + 0.12 else ('l1' if p[1] > eyeY - 0.08 else 'l2')
-    for s in (-1, 1):
-        c = (s * eyeX, eyeY, zf)
-        m.add(prism(rrect(0.58, 0.46, 0.16, 5), c, EYE3, 0.03), lens_c)
-        ring_ = [(s * eyeX + u, eyeY + v, zf) for (u, v) in rrect(0.62, 0.5, 0.18, 5)]
-        m.add(tube(ring_, 0.04, closed=True, n=6, hints=[(0, 0, 1.0)] * len(ring_)), 'frame')
-    m.add(tube(spline([(-eyeX + 0.28, eyeY + 0.18, zf), (0, eyeY + 0.22, zBridge + 0.1), (eyeX - 0.28, eyeY + 0.18, zf)], 5), 0.035, n=6), 'frame')
-    arms(m, 'frame', 0.06, 0.06, 0.31)
+    _frames(m, 0.035, 0.14, 0.42, lens=lens_c, bridge_y=0.15)
     return emit('acc_sunglasses', m, {'l0': (30, 32, 42), 'l1': (66, 70, 84), 'l2': (118, 122, 136), 'frame': (214, 200, 168)})
 res['sunglasses'] = sunglasses()
 
 def glasses():
-    m = Mesh(); zf = zEye + TUNE['lens_front']
-    for s in (-1, 1):
-        ring_ = [(s * eyeX + u, eyeY + v, zf) for (u, v) in rrect(0.56, 0.44, 0.15, 5)]
-        m.add(tube(ring_, 0.026, closed=True, n=6, hints=[(0, 0, 1.0)] * len(ring_)), 'frame')
-    m.add(tube(spline([(-eyeX + 0.27, eyeY + 0.1, zf), (0, eyeY + 0.16, zBridge + 0.08), (eyeX - 0.27, eyeY + 0.1, zf)], 5), 0.026, n=6), 'frame')
-    arms(m, 'frame', 0.045, 0.045, 0.29)
+    m = Mesh()
+    _frames(m, 0.024, 0.16, 0.36, lens=None, bridge_y=0.10, rr=0.12)
     return emit('acc_glasses', m, {'frame': (88, 56, 40)})
 res['glasses'] = glasses()
 
@@ -582,12 +613,16 @@ def mask_piece():
     hc = np.array([0, eyeY, (zEye + mn(Z[H], -1.0)) / 2])
     pleat = lambda p: 'fold' if (abs(((p[1] - yt) % 0.36) - 0.18) < 0.03 and abs(p[0]) < 0.6) else 'white'
     m.add((pos, fs, [hc] * len(fs)), pleat, mode='deform', mask=ishead)
-    xs = hw(0.45)
+    ex0, ex1 = mn(AX[ears], hx - 0.1), mx(AX[ears], hx); ym = (lobeY + earTop) / 2
     for s in (-1, 1):
         a = pos[7 * nu + (nu - 1 if s > 0 else 0)]
-        e = np.array([s * (head_x(lobeY + 0.1, earZ, 0.3, 0.5) + 0.04), lobeY + 0.15, earZ])
-        mid = (a + e) / 2 + np.array([s * 0.04, 0.1, 0.0])
-        m.add(tube(spline([a, mid, e], 5), 0.03, n=6), 'loop', mode='deform', mask=ishead)
+        yf = lobeY + 0.05
+        pts = [a,
+               np.array([s * (head_x(yf, earZ + 0.55, 0.15, 0.2) + 0.04), yf, earZ + 0.55]),     # yanak, kulağın önü
+               np.array([s * (ex1 + 0.05), earTop + 0.03, earZ + 0.05]),                          # kulağın üstünden aş
+               np.array([s * (ex0 + 0.06), ym + 0.12, earZ - 0.22]),                              # kulağın arkası
+               np.array([s * (head_x(ym, earZ - 0.5, 0.12, 0.15) + 0.04), ym, earZ - 0.5])]       # kafa yüzeyinde bitir
+        m.add(tube(spline(pts, 5), 0.03, n=6), 'loop', mode='deform', mask=ishead)
     return emit('acc_mask', m, {'white': (238, 240, 244), 'fold': (196, 200, 208), 'loop': (232, 234, 238)})
 res['mask'] = mask_piece()
 
@@ -818,34 +853,45 @@ res['teddy'] = teddy()
 
 # ====== tur 5: "Yakında" listesindeki parçalar ======
 def diving():
-    m = Mesh(); zf = zEye + 0.24
-    noseZ = mx(Z[H[(AX[H] < 0.14) & (Y[H] > eyeY - 0.95) & (Y[H] < eyeY - 0.35)]], zEye + 0.4)
+    m = Mesh(); zf = zEye + 0.24; A = np.array([0, eyeY, zf])
+    nm = H[(AX[H] < 0.14) & (Y[H] > eyeY - 0.95) & (Y[H] < eyeY - 0.35)]
+    nt = nm[np.argmax(Z[nm])] if nm.size else None
+    noseZ = float(Z[nt]) if nt is not None else zEye + 0.4; noseY = float(Y[nt]) if nt is not None else eyeY - 0.5
     hc = np.array([0, eyeY, (zEye + mn(Z[H], -1.0)) / 2])
     m.add(skirt(1.4, 0.64, 1.56, 0.74, zf, 'skirt', hc), 'skirt', mode='deform', mask=ishead)
-    m.add(ellipsoid((0, eyeY - 0.36, noseZ - 0.02), (0.3, 0.22, 0.3), nu=12, nv=8), 'skirt', mask=ishead)
+    # burun cebi: burnu kuşatır, çerçevenin altından başlar, camın önüne taşmaz
+    m.add(ellipsoid((0, noseY - 0.04, noseZ - 0.12), (0.30, 0.22, 0.26), nu=12, nv=8), 'skirt', mask=ishead, anchor=A)
     ring_ = [(u, eyeY + v, zf) for (u, v) in rrect(1.6, 0.78, 0.26, 5)]
-    m.add(tube(ring_, 0.075, closed=True, n=6, hints=[(0, 0, 1.0)] * len(ring_)), 'frame')
-    m.add(prism(rrect(1.5, 0.68, 0.22, 5), (0, eyeY, zf), EYE3, 0.03), 'glass')
-    path, hints, cz = head_loop(eyeY + 0.06)
+    m.add(tube(ring_, 0.075, closed=True, n=6, hints=[(0, 0, 1.0)] * len(ring_)), 'frame', mask=ishead, anchor=A)
+    m.add(prism(rrect(1.5, 0.68, 0.22, 5), (0, eyeY, zf), EYE3, 0.03), 'glass', mask=ishead, anchor=A)
+    path, hints, cz = head_loop(eyeY + 0.13, 0.06)
     m.add(tube(path, 0.07, closed=True, n=6, hints=hints), 'strap', mode='deform', mask=ishead)
-    t = np.arcsin(min(0.78 / (hx + 0.05), 0.99)); zq = cz + ((zf - mn(Z[H], -1.0)) / 2 + 0.05) * np.cos(t)
-    for s in (-1, 1): m.add(rod((s * 0.78, eyeY, zf), (s * (hx + 0.05) * np.sin(t), eyeY + 0.06, zq), 0.07, 0.07), 'strap', mask=ishead)
+    for s in (-1, 1):
+        e = loop_pt(path, cz, s, 0.78)
+        m.add(rod((s * 0.78, eyeY + 0.05, zf), e, 0.07, 0.07), 'strap', mode='deform', mask=ishead)
     return emit('acc_diving', m, {'frame': (30, 110, 180), 'glass': (140, 200, 232), 'skirt': (20, 24, 30), 'strap': (24, 28, 34)})
 res['diving'] = diving()
 
 def vr():
-    m = Mesh(); zf = zEye + 0.2; cz0 = zf + 0.26
-    noseZ = mx(Z[H[(AX[H] < 0.14) & (Y[H] > eyeY - 0.95) & (Y[H] < eyeY - 0.35)]], zEye + 0.4)
+    m = Mesh(); zf = zEye + 0.2; cz0 = zf + 0.26; A = np.array([0, eyeY, cz0])
     hc = np.array([0, eyeY, (zEye + mn(Z[H], -1.0)) / 2])
     m.add(skirt(1.5, 0.72, 1.8, 0.88, zf, 'foam', hc), 'foam', mode='deform', mask=ishead)
-    m.add(prism(rrect(1.9, 0.94, 0.3, 5), (0, eyeY, cz0), EYE3, 0.5), 'body')
-    m.add(prism(rrect(1.8, 0.84, 0.26, 5), (0, eyeY, cz0), EYE3, 0.02, z0=0.255), 'plate')
-    for sx in (-0.55, 0.55): m.add(prism(circ(0.06, 10), (sx, eyeY + 0.05, cz0), EYE3, 0.02, z0=0.27), 'cam')
-    path, hints, cz = head_loop(eyeY + 0.06, 0.08)
-    m.add(tube(path, 0.13, closed=True, n=6, hints=hints), 'strap', mode='deform', mask=ishead)
-    zb = mn(Z[H], -1.0); t = np.arcsin(min(0.9 / (hx + 0.08), 0.99)); zq = cz + ((zf - zb) / 2 + 0.08) * np.cos(t)
-    for s in (-1, 1): m.add(rod((s * 0.9, eyeY, zf + 0.05), (s * (hx + 0.08) * np.sin(t), eyeY + 0.06, zq), 0.12, 0.12), 'strap', mask=ishead)
-    m.add(tube(spline([(0, eyeY + 0.45, zf), (0, top + 0.09, cz + 0.2), (0, eyeY + 0.1, zb - 0.02)], 6), 0.09, n=6), 'strap', mode='deform', mask=ishead)
+    m.add(prism(rrect(1.9, 0.94, 0.3, 5), (0, eyeY, cz0), EYE3, 0.5), 'body', mask=ishead, anchor=A)
+    m.add(prism(rrect(1.8, 0.84, 0.26, 5), (0, eyeY, cz0), EYE3, 0.02, z0=0.255), 'plate', mask=ishead, anchor=A)
+    for sx in (-0.55, 0.55): m.add(prism(circ(0.06, 10), (sx, eyeY + 0.05, cz0), EYE3, 0.02, z0=0.27), 'cam', mask=ishead, anchor=A)
+    path, hints, cz = head_loop(eyeY + 0.13, 0.08)
+    m.add(tube(path, 0.12, closed=True, n=6, hints=hints), 'strap', mode='deform', mask=ishead)
+    for s in (-1, 1):
+        e = loop_pt(path, cz, s, 0.9)
+        m.add(rod((s * 0.9, eyeY + 0.05, zf + 0.05), e, 0.12, 0.12), 'strap', mode='deform', mask=ishead)
+    back = np.array(path[len(path) // 2]); ry_ = back[1]                   # halkanın arka orta noktası
+    zs = np.linspace(zEye - 0.15, 0.0, 6); ys = np.array([skull_top(z) for z in zs])
+    ys = np.concatenate(([ys[0]], (ys[:-2] + ys[1:-1] + ys[2:]) / 3, [ys[-1]])) + 0.10      # yumuşat, yüzeyin biraz üstünde
+    tp = [np.array([0, eyeY + 0.45, zf + 0.05]), np.array([0, (eyeY + 0.45 + ys[0]) / 2, (zf + zs[0]) / 2 + 0.05])]
+    tp += [np.array([0, y_, z_]) for y_, z_ in zip(ys, zs)]
+    for y_ in np.linspace(ys[-1] - 0.35, ry_ + 0.25, 3): tp.append(np.array([0, y_, skull_rear(y_) - 0.10]))   # ensede arkaya in
+    tp.append(back)
+    m.add(tube(spline(tp, 6), 0.09, n=6), 'strap', mode='deform', mask=ishead)
     return emit('acc_vr', m, {'body': (240, 242, 246), 'plate': (20, 22, 28), 'cam': (80, 84, 96), 'foam': (30, 32, 38), 'strap': (222, 226, 232)})
 res['vr'] = vr()
 
