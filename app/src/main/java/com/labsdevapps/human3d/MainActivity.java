@@ -19,6 +19,9 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import com.google.android.ump.ConsentInformation;
+import com.google.android.ump.ConsentRequestParameters;
+import com.google.android.ump.UserMessagingPlatform;
 import com.google.android.gms.ads.AdError;
 import com.google.android.gms.ads.FullScreenContentCallback;
 import com.google.android.gms.ads.LoadAdError;
@@ -106,7 +109,6 @@ public class MainActivity extends Activity {
         sp = getSharedPreferences("ads", MODE_PRIVATE);
         MobileAds.setRequestConfiguration(new RequestConfiguration.Builder()
             .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_PG).build());
-        MobileAds.initialize(this, st -> runOnUiThread(() -> loadFull()));
         adView = new AdView(this);
         adView.setAdUnitId(BANNER_ID);
         float d = getResources().getDisplayMetrics().density;
@@ -115,8 +117,8 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         col.addView(adView, 0, lp);
-        adView.loadAd(new AdRequest.Builder().build());
         updateBanner();
+        askConsent();
     }
 
     private android.content.SharedPreferences sp;
@@ -174,6 +176,23 @@ public class MainActivity extends Activity {
         paused = false;
     }
     @Override protected void onDestroy() { if (adView != null) adView.destroy(); super.onDestroy(); }
+
+    private boolean adsStarted = false;
+
+    private void askConsent() {
+        final ConsentInformation ci = UserMessagingPlatform.getConsentInformation(this);
+        ci.requestConsentInfoUpdate(this, new ConsentRequestParameters.Builder().build(),
+            () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(this, err -> { if (ci.canRequestAds()) startAds(); }),
+            err -> { if (ci.canRequestAds()) startAds(); });
+        if (ci.canRequestAds()) startAds();   // önceki oturumda onay alındıysa hemen başla
+    }
+
+    private void startAds() {
+        if (adsStarted) return;
+        adsStarted = true;
+        MobileAds.initialize(this, st -> runOnUiThread(() -> loadFull()));
+        adView.loadAd(new AdRequest.Builder().build());
+    }
 
     private void handleBack() {
         // Menü açıksa geri tuşu önce menüyü kapatır; kapalıysa uygulamadan çıkar
