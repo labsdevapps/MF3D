@@ -213,8 +213,15 @@ function bindRange(id, fn) { $(id).addEventListener('input', e => { fn(+e.target
         toast(msg + (ids.length ? ` (${ids.length} hareket)` : ' (hareketsiz)'));
       } catch (e) { err(e); } finally { btns.forEach(x => x.disabled = false); }
     };
-    $('#export').onclick = () => doExport('glb');
-    $('#exportGltf').onclick = () => doExport('gltf');
+    const AB = window.AndroidBridge;
+    window.onAdInfo = m => toast(m);
+    window.onExportGranted = k => Promise.resolve(doExport(k)).then(() => { try { AB.showInterstitial(); } catch (e) {} });
+    const gated = k => (AB && AB.requestExport) ? AB.requestExport(k) : doExport(k);
+    $('#export').onclick = () => gated('glb');
+    $('#exportGltf').onclick = () => gated('gltf');
+    if ($('#adFreeBtn')) $('#adFreeBtn').onclick = () => AB && AB.watchForAdFree && AB.watchForAdFree();
+    if ($('#adFreeExp')) $('#adFreeExp').onclick = () => AB && AB.offerRewardedInterstitial && AB.offerRewardedInterstitial();
+    
     /* panel yüksekliği ve sekmeler: js/ui.js */
     addEventListener('resize', syncInset);
     // ---- karakter ayarlarını uygulama (yazıdan ve rastgele üretim) ----
