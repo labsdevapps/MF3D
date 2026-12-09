@@ -1,4 +1,4 @@
-package com.labsdevapps.mf3d;
+package com.labsdevapps.makehuman3d;
 
 import android.app.Activity;
 import android.content.ContentResolver;

@@ -1,9 +1,9 @@
 plugins { id 'com.android.application' }
 android {
-    namespace 'com.labsdevapps.mf3d'
+    namespace 'com.labsdevapps.makehuman3d'
     compileSdk 37
     defaultConfig {
-        applicationId 'com.labsdevapps.mf3d'
+        applicationId 'com.labsdevapps.makehuman3d'
         minSdk 26
         targetSdk 37
         versionCode 20
