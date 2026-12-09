@@ -2,11 +2,12 @@
 (() => {
   const KEY = 'mh3d.language';
   const device = (navigator.languages?.[0] || navigator.language || 'en').toLowerCase();
-  const detected = device.startsWith('tr') ? 'tr' : 'en';
+  const supported = ['en','tr','es','pt','ru','fr','id'];
+  const detected = supported.find(x => device === x || device.startsWith(x + '-')) || 'en';
   let lang = detected;
   try {
     const saved = localStorage.getItem(KEY);
-    if (saved === 'en' || saved === 'tr') lang = saved;
+    if (supported.includes(saved)) lang = saved;
   } catch (_) {}
 
   const phrases = {
@@ -112,21 +113,47 @@
     'Ergen':'Teenager','Yetişkin':'Adult','Yaşlı':'Older','Örgü':'Braid','At':'Pony','kuyruğu':'tail',
     'Kıvırcık':'Curly','Avrupa':'Europe','Asya':'Asia','Afrika':'Africa','Karışık':'Mixed'
   };
+
+  const localeNames = {en:'English',tr:'Türkçe',es:'Español',pt:'Português',ru:'Русский',fr:'Français',id:'Bahasa Indonesia'};
+  const localePhrases = {
+    es:{
+      'Karakter':'Personaje','Yüz & Saç':'Cara y cabello','Kıyafet':'Ropa','Hareket':'Animación','Aksesuar':'Accesorios','İstediğim karakter':'Mi personaje','Yazdığımdan karakteri oluştur':'Crear personaje a partir del texto','Rastgele karakter oluştur':'Crear personaje aleatorio','Görünüm tipi':'Apariencia','Yüz özellikleri':'Rasgos faciales','Göz rengi':'Color de ojos','Saç rengi':'Color de cabello','Kaş biçimi':'Forma de cejas','Kaş rengi':'Color de cejas','Takım':'Conjunto','Ayakkabı':'Zapatos','Şapka':'Sombrero','Alt (pantolon/şort)':'Parte inferior (pantalón/shorts)','Hareket ara…':'Buscar animaciones…','Hepsini seç':'Seleccionar todo','Hiçbirini seçme':'No seleccionar ninguno','Hepsini göster':'Mostrar todo','Süzmeyi aç':'Activar filtro','Kaydedilenler':'Guardados','Hazır karakterler':'Personajes predefinidos','Henüz kayıtlı karakter yok.':'Aún no hay personajes guardados.','Hakkında':'Acerca de','Menü':'Menú','Yaş':'Edad','Cinsiyet':'Género','Kilo':'Peso','Kas':'Músculo','Boy ayarı':'Altura','Ten':'Piel','Vücut':'Cuerpo','Yüzü sıfırla':'Restablecer rostro','Yüze odaklan':'Enfocar rostro','Kamerayı sıfırla':'Restablecer cámara','Karakteri kaydet':'Guardar personaje','Karakter hazır':'Personaje listo','Yok':'Ninguno','Standart':'Estándar','Otomatik':'Automático','Orijinal':'Original','Renk':'Color','Siyah':'Negro','Beyaz':'Blanco','Gri':'Gris','Kırmızı':'Rojo','Pembe':'Rosa','Mavi':'Azul','Yeşil':'Verde','Sarı':'Amarillo','Kahverengi':'Marrón','Kadın':'Mujer','Erkek':'Hombre','Genç':'Joven','Yaşlı':'Mayor','Çocuk':'Niño','Bebek':'Bebé','Kaydet':'Guardar','Önizleme:':'Vista previa:','Yükleniyor…':'Cargando…','Önce istediğin karakteri yaz':'Primero describe el personaje','Sil?':'¿Eliminar?'
+    },
+    pt:{
+      'Karakter':'Personagem','Yüz & Saç':'Rosto e cabelo','Kıyafet':'Roupa','Hareket':'Animação','Aksesuar':'Acessórios','İstediğim karakter':'Meu personagem','Yazdığımdan karakteri oluştur':'Criar personagem a partir do texto','Rastgele karakter oluştur':'Criar personagem aleatório','Görünüm tipi':'Aparência','Yüz özellikleri':'Características faciais','Göz rengi':'Cor dos olhos','Saç rengi':'Cor do cabelo','Kaş biçimi':'Formato da sobrancelha','Kaş rengi':'Cor da sobrancelha','Takım':'Conjunto','Ayakkabı':'Sapatos','Şapka':'Chapéu','Alt (pantolon/şort)':'Parte inferior (calça/shorts)','Hareket ara…':'Pesquisar animações…','Hepsini seç':'Selecionar tudo','Hiçbirini seçme':'Não selecionar nenhum','Hepsini göster':'Mostrar tudo','Süzmeyi aç':'Ativar filtro','Kaydedilenler':'Salvos','Hazır karakterler':'Personagens predefinidos','Henüz kayıtlı karakter yok.':'Ainda não há personagens salvos.','Hakkında':'Sobre','Menü':'Menu','Yaş':'Idade','Cinsiyet':'Gênero','Kilo':'Peso','Kas':'Músculo','Boy ayarı':'Altura','Ten':'Pele','Vücut':'Corpo','Yüzü sıfırla':'Redefinir rosto','Yüze odaklan':'Focar no rosto','Kamerayı sıfırla':'Redefinir câmera','Karakteri kaydet':'Salvar personagem','Karakter hazır':'Personagem pronto','Yok':'Nenhum','Standart':'Padrão','Otomatik':'Automático','Orijinal':'Original','Renk':'Cor','Siyah':'Preto','Beyaz':'Branco','Gri':'Cinza','Kırmızı':'Vermelho','Pembe':'Rosa','Mavi':'Azul','Yeşil':'Verde','Sarı':'Amarelo','Kahverengi':'Marrom','Kadın':'Mulher','Erkek':'Homem','Genç':'Jovem','Yaşlı':'Idoso','Çocuk':'Criança','Bebek':'Bebê','Kaydet':'Salvar','Önizleme:':'Pré-visualização:','Yükleniyor…':'Carregando…','Önce istediğin karakteri yaz':'Descreva o personagem primeiro','Sil?':'Excluir?'
+    },
+    ru:{
+      'Karakter':'Персонаж','Yüz & Saç':'Лицо и волосы','Kıyafet':'Одежда','Hareket':'Анимация','Aksesuar':'Аксессуары','İstediğim karakter':'Мой персонаж','Yazdığımdan karakteri oluştur':'Создать персонажа по описанию','Rastgele karakter oluştur':'Создать случайного персонажа','Görünüm tipi':'Внешность','Yüz özellikleri':'Черты лица','Göz rengi':'Цвет глаз','Saç rengi':'Цвет волос','Kaş biçimi':'Форма бровей','Kaş rengi':'Цвет бровей','Takım':'Комплект','Ayakkabı':'Обувь','Şapka':'Шляпа','Alt (pantolon/şort)':'Низ (брюки/шорты)','Hareket ara…':'Поиск анимаций…','Hepsini seç':'Выбрать всё','Hiçbirini seçme':'Снять выделение','Hepsini göster':'Показать всё','Süzmeyi aç':'Включить фильтр','Kaydedilenler':'Сохранённые','Hazır karakterler':'Готовые персонажи','Henüz kayıtlı karakter yok.':'Сохранённых персонажей пока нет.','Hakkında':'О приложении','Menü':'Меню','Yaş':'Возраст','Cinsiyet':'Пол','Kilo':'Вес','Kas':'Мышцы','Boy ayarı':'Рост','Ten':'Кожа','Vücut':'Тело','Yüzü sıfırla':'Сбросить лицо','Yüze odaklan':'Фокус на лице','Kamerayı sıfırla':'Сбросить камеру','Karakteri kaydet':'Сохранить персонажа','Karakter hazır':'Персонаж готов','Yok':'Нет','Standart':'Стандарт','Otomatik':'Автоматически','Orijinal':'Оригинал','Renk':'Цвет','Siyah':'Чёрный','Beyaz':'Белый','Gri':'Серый','Kırmızı':'Красный','Pembe':'Розовый','Mavi':'Синий','Yeşil':'Зелёный','Sarı':'Жёлтый','Kahverengi':'Коричневый','Kadın':'Женщина','Erkek':'Мужчина','Genç':'Молодой','Yaşlı':'Пожилой','Çocuk':'Ребёнок','Bebek':'Младенец','Kaydet':'Сохранить','Önizleme:':'Предпросмотр:','Yükleniyor…':'Загрузка…','Önce istediğin karakteri yaz':'Сначала опишите персонажа','Sil?':'Удалить?'
+    },
+    fr:{
+      'Karakter':'Personnage','Yüz & Saç':'Visage et cheveux','Kıyafet':'Vêtements','Hareket':'Animation','Aksesuar':'Accessoires','İstediğim karakter':'Mon personnage','Yazdığımdan karakteri oluştur':'Créer un personnage à partir du texte','Rastgele karakter oluştur':'Créer un personnage aléatoire','Görünüm tipi':'Apparence','Yüz özellikleri':'Traits du visage','Göz rengi':'Couleur des yeux','Saç rengi':'Couleur des cheveux','Kaş biçimi':'Forme des sourcils','Kaş rengi':'Couleur des sourcils','Takım':'Tenue','Ayakkabı':'Chaussures','Şapka':'Chapeau','Alt (pantolon/şort)':'Bas (pantalon/short)','Hareket ara…':'Rechercher des animations…','Hepsini seç':'Tout sélectionner','Hiçbirini seçme':'Tout désélectionner','Hepsini göster':'Tout afficher','Süzmeyi aç':'Activer le filtre','Kaydedilenler':'Enregistrés','Hazır karakterler':'Personnages prédéfinis','Henüz kayıtlı karakter yok.':'Aucun personnage enregistré.','Hakkında':'À propos','Menü':'Menu','Yaş':'Âge','Cinsiyet':'Genre','Kilo':'Poids','Kas':'Muscles','Boy ayarı':'Taille','Ten':'Peau','Vücut':'Corps','Yüzü sıfırla':'Réinitialiser le visage','Yüze odaklan':'Centrer le visage','Kamerayı sıfırla':'Réinitialiser la caméra','Karakteri kaydet':'Enregistrer le personnage','Karakter hazır':'Personnage prêt','Yok':'Aucun','Standart':'Standard','Otomatik':'Automatique','Orijinal':'Original','Renk':'Couleur','Siyah':'Noir','Beyaz':'Blanc','Gri':'Gris','Kırmızı':'Rouge','Pembe':'Rose','Mavi':'Bleu','Yeşil':'Vert','Sarı':'Jaune','Kahverengi':'Marron','Kadın':'Femme','Erkek':'Homme','Genç':'Jeune','Yaşlı':'Âgé','Çocuk':'Enfant','Bebek':'Bébé','Kaydet':'Enregistrer','Önizleme:':'Aperçu :','Yükleniyor…':'Chargement…','Önce istediğin karakteri yaz':'Décrivez d’abord le personnage','Sil?':'Supprimer ?'
+    },
+    id:{
+      'Karakter':'Karakter','Yüz & Saç':'Wajah & Rambut','Kıyafet':'Pakaian','Hareket':'Animasi','Aksesuar':'Aksesori','İstediğim karakter':'Karakter Saya','Yazdığımdan karakteri oluştur':'Buat Karakter dari Teks','Rastgele karakter oluştur':'Buat Karakter Acak','Görünüm tipi':'Penampilan','Yüz özellikleri':'Fitur Wajah','Göz rengi':'Warna Mata','Saç rengi':'Warna Rambut','Kaş biçimi':'Bentuk Alis','Kaş rengi':'Warna Alis','Takım':'Pakaian','Ayakkabı':'Sepatu','Şapka':'Topi','Alt (pantolon/şort)':'Bawahan (Celana/Shorts)','Hareket ara…':'Cari animasi…','Hepsini seç':'Pilih Semua','Hiçbirini seçme':'Jangan Pilih Apa Pun','Hepsini göster':'Tampilkan Semua','Süzmeyi aç':'Aktifkan Filter','Kaydedilenler':'Tersimpan','Hazır karakterler':'Karakter Siap Pakai','Henüz kayıtlı karakter yok.':'Belum ada karakter tersimpan.','Hakkında':'Tentang','Menü':'Menu','Yaş':'Usia','Cinsiyet':'Jenis Kelamin','Kilo':'Berat','Kas':'Otot','Boy ayarı':'Tinggi','Ten':'Kulit','Vücut':'Tubuh','Yüzü sıfırla':'Atur Ulang Wajah','Yüze odaklan':'Fokus ke Wajah','Kamerayı sıfırla':'Atur Ulang Kamera','Karakteri kaydet':'Simpan Karakter','Karakter hazır':'Karakter siap','Yok':'Tidak ada','Standart':'Standar','Otomatik':'Otomatis','Orijinal':'Asli','Renk':'Warna','Siyah':'Hitam','Beyaz':'Putih','Gri':'Abu-abu','Kırmızı':'Merah','Pembe':'Merah muda','Mavi':'Biru','Yeşil':'Hijau','Sarı':'Kuning','Kahverengi':'Cokelat','Kadın':'Perempuan','Erkek':'Laki-laki','Genç':'Muda','Yaşlı':'Lansia','Çocuk':'Anak','Bebek':'Bayi','Kaydet':'Simpan','Önizleme:':'Pratinjau:','Yükleniyor…':'Memuat…','Önce istediğin karakteri yaz':'Jelaskan karakter terlebih dahulu','Sil?':'Hapus?'
+    }
+  };
+
   const escapeRx = s => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
   const phraseList = Object.entries(phrases).sort((a,b) => b[0].length-a[0].length);
   const wordList = Object.entries(words).sort((a,b) => b[0].length-a[0].length);
   function tr(s) {
+    if (lang === 'tr') return s;
     let out = s;
-    for (const [a,b] of phraseList) out = out.split(a).join(b);
-    for (const [a,b] of wordList) {
-      const re = new RegExp('(^|[^\\p{L}\\p{N}])'+escapeRx(a)+'(?=$|[^\\p{L}\\p{N}])','giu');
-      out = out.replace(re, (_,p) => p+b);
+    if (lang === 'en') {
+      for (const [a,b] of phraseList) out = out.split(a).join(b);
+      for (const [a,b] of wordList) {
+        const re = new RegExp('(^|[^\\\\p{L}\\\\p{N}])'+escapeRx(a)+'(?=$|[^\\\\p{L}\\\\p{N}])','giu');
+        out = out.replace(re, (_,p) => p+b);
+      }
+      return out;
     }
+    const dict = localePhrases[lang] || {};
+    for (const [a,b] of Object.entries(dict).sort((a,b)=>b[0].length-a[0].length)) out = out.split(a).join(b);
     return out;
   }
   const attrs = ['placeholder','title','aria-label','aria-description','alt'];
   function visit(node) {
-    if (lang !== 'en' || !node) return;
+    if (lang === 'tr' || !node) return;
     if (node.nodeType === Node.TEXT_NODE) {
       const parent = node.parentElement;
       if (!parent || parent.closest('textarea,[contenteditable="true"],#languageSelect')) return;
@@ -142,7 +169,27 @@
     }
   }
   function init() {
-    const select = document.getElementById('languageSelect');
+    let select = document.getElementById('languageSelect');
+    if (!select) {
+      const host = document.getElementById('languageBox') || document.getElementById('menuBody') || document.body;
+      const wrap = document.createElement('div');
+      wrap.id = 'languageBox';
+      wrap.style.cssText = 'padding:8px 0 12px';
+      const label = document.createElement('label');
+      label.htmlFor = 'languageSelect';
+      label.textContent = 'Language / Dil';
+      label.style.cssText = 'display:block;margin:0 0 6px;color:var(--mut,#8b95a3);font-size:13px';
+      select = document.createElement('select');
+      select.id = 'languageSelect';
+      for (const id of supported) {
+        const option = document.createElement('option');
+        option.value = id;
+        option.textContent = localeNames[id];
+        select.append(option);
+      }
+      wrap.append(label, select);
+      host.prepend(wrap);
+    }
     if (select) {
       select.value = lang;
       select.addEventListener('change', () => {
