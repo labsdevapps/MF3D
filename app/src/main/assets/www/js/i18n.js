@@ -10,7 +10,7 @@
   } catch (_) {}
 
   const phrases = {
-    'Yüz & Saç':'Face & Hair','İstediğim karakter':'My Character','Yazdığımdan karakteri oluştur':'Create Character from Text',
+    'Language / Dil':'Language','Yüz & Saç':'Face & Hair','İstediğim karakter':'My Character','Yazdığımdan karakteri oluştur':'Create Character from Text',
     'Rastgele karakter oluştur':'Generate Random Character','Görünüm tipi':'Appearance','Yüz özellikleri':'Facial Features',
     'Göz rengi':'Eye Color','Saç rengi':'Hair Color','Kaş biçimi':'Eyebrow Style','Kaş rengi':'Eyebrow Color',
     'Kıyafet':'Clothing','Takım':'Outfit','Ayakkabı':'Shoes','Şapka':'Hat','Alt (pantolon/şort)':'Bottom (Pants/Shorts)',
@@ -19,7 +19,7 @@
     'Aksesuar':'Accessories','Hepsini göster':'Show All','Süzmeyi aç':'Enable Filter',
     'Kaydedilenler':'Saved Characters','Hazır karakterler':'Presets','Henüz kayıtlı karakter yok.':'No saved characters yet.',
     'Soldaki Kaydet butonuna bas.':'Tap the Save button on the left.','Hakkında':'About','Menü':'Menu',
-    'Karakter verisi':'Character Data','Kıyafetler (CC BY)':'Clothing (CC BY)','Lisanslar':'Licenses','Yazılım':'Software',
+    '3B insan karakteri oluşturma ve GLB/GLTF olarak dışa aktarma uygulaması.':'A 3D human character creator with GLB/GLTF export.','Karakter verisi':'Character Data','Kıyafetler (CC BY)':'Clothing (CC BY)','Lisanslar':'Licenses','Yazılım':'Software',
     'Bu kıyafetler uygulama için dönüştürülerek değiştirilmiştir (model biçimi ve doku renkleri).':'These clothes were converted and modified for the app (model format and texture colors).',
     'Yaş':'Age','Cinsiyet':'Gender','Kilo':'Weight','Kas':'Muscle','Boy ayarı':'Height','Ten':'Skin','Vücut':'Body',
     'Yüzü sıfırla':'Reset Face','Yüze odaklan':'Focus Face','Kamerayı sıfırla':'Reset Camera','Karakteri kaydet':'Save Character',
@@ -41,7 +41,7 @@
     'Geçici kıyafet':'Temporary outfit','Kadın: geçici kıyafet':'Women: temporary outfit','Erkek: geçici kıyafet':'Men: temporary outfit',
     '2. Duruşlar':'2. Poses','4. Gövde ve nesne':'4. Body & Objects','5. İfade':'5. Expressions',
     '7. Aksiyon ve dövüş':'7. Action & Combat','9. Günlük ve sosyal etkileşim':'9. Daily & Social Interaction',
-    '11. Geçiş ve dönüş':'11. Transitions & Turns','12. Çift hareketler':'12. Paired Animations',
+    '1. Temel hareketler':'1. Basic Animations','2. Duruşlar':'2. Poses','3. El ve kol':'3. Hands & Arms','4. Gövde ve nesne':'4. Body & Objects','5. İfade':'5. Expressions','6. Dans':'6. Dance','7. Aksiyon ve dövüş':'7. Action & Combat','8. Tepki ve hasar':'8. Reactions & Impact','9. Günlük ve sosyal etkileşim':'9. Daily & Social Interaction','10. Spor ve kondisyon':'10. Sports & Fitness','11. Geçiş ve dönüş':'11. Transitions & Turns','12. Çift hareketler':'12. Paired Animations',
     'Yürüme':'Walking','Koşma':'Running','Zıplama':'Jumping','Çömelme':'Squatting','Alkış':'Clapping',
     'Kalp işareti':'Heart Sign','İşaret etme':'Pointing','Eğilme':'Bending','Uzanıp alma':'Reaching & Picking Up',
     'İtme':'Pushing','Çekme':'Pulling','Sevinç':'Joy','Üzüntü':'Sadness','Düşünme':'Thinking','Konuşma':'Talking',
@@ -83,7 +83,7 @@
     'Genç · Avrupalı kadın':'Young · European Woman','Genç · Avrupalı erkek':'Young · European Man'
   };
   const words = {
-    'Karakter':'Character','Karakterler':'Characters','karakter':'character','Kadın':'Woman','kadın':'woman',
+    'Karakter':'Character','Karakterler':'Characters','karakter':'character','yaş':'years old','Kadın':'Woman','kadın':'woman',
     'Erkek':'Man','erkek':'man','yaşında':'years old','yaşlı':'Older','Genç':'Young','genç':'young',
     'Afrikalı':'African','afrikalı':'African','Asyalı':'Asian','asyalı':'Asian','Avrupalı':'European','avrupalı':'European',
     'çocuk':'child','bebek':'baby','yetişkin':'adult','Göz':'Eye','göz':'eye','Saç':'Hair','saç':'hair',
