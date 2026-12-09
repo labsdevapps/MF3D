@@ -26,9 +26,9 @@ jobs:
         run: gradle assembleRelease bundleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: human3dstudio-release-apk
+          name: human3d-release-apk
           path: app/build/outputs/apk/release/*.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: human3dstudio-release-aab
+          name: human3d-release-aab
           path: app/build/outputs/bundle/release/*.aab
