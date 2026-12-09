@@ -2065,8 +2065,11 @@ export const CLIPS = [
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
 // Mevcut vücut ölçülerine göre dönen bir AnimationClip üretir.
+// Örnekleme: saniyede 60 kare. Eskiden her harekette sabit 30 kare vardı; 7 sn'lik harekette bu ~4 kare/sn demekti,
+// kısa vuruşlar (yumruk, tekme, irkilme) kareler arasında yutuluyor, geçişler adım adım görünüyordu.
+const CLIP_FPS = 60;
 export function buildClip(def, rig) {
-  const N = 30, times = [], rot = {}, pos = [], rr = [];
+  const N = Math.min(480, Math.max(30, Math.round(def.dur * CLIP_FPS))), times = [], rot = {}, pos = [], rr = [];
   const m = { legLen: rig.legLen, thigh: rig.thigh, rig };
   const posT = {};
   const restPos = n => { const i = rig.bones.indexOf(rig.byName[n]), d = rig.defs[i], h = rig.head[n].clone(); return d.parent >= 0 ? h.sub(rig.head[rig.bones[d.parent].name]) : h; };
