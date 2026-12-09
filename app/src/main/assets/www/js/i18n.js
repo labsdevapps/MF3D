@@ -198,9 +198,9 @@
       });
     }
     document.documentElement.lang = lang;
-    if (lang === 'en') visit(document.body);
+    if (lang !== 'tr') visit(document.body);
     const observer = new MutationObserver(records => {
-      if (lang !== 'en') return;
+      if (lang === 'tr') return;
       for (const r of records) {
         if (r.type === 'characterData') visit(r.target);
         else for (const n of r.addedNodes) visit(n);
