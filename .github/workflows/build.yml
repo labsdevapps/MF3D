@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Release
 on:
   push:
     branches: [main]
@@ -13,8 +13,22 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '9.4.1' }
-      - run: gradle assembleDebug --no-daemon
+      - name: Keystore olustur
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+      - name: Release APK ve AAB uret
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease bundleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: MakeHuman3D-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: MakeHuman3D-release-apk
+          path: app/build/outputs/apk/release/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MakeHuman3D-release-aab
+          path: app/build/outputs/bundle/release/*.aab
