@@ -294,24 +294,24 @@ function reachDirs(rig, k, target, bendDir, S0o) {
   return { dirU: elbow.clone().sub(S0), dirF: target.clone().sub(elbow) };
 }
 
-// selam: sağ el alına, avuç öne-aşağı (4 sn, nefes alır)
+// selam (4 sn): sağ el göğse, gülümseyerek hafifçe eğilip baş selamı verir, sonra toparlanır (asker selamı değil)
 function salute(t, m) {
-  const P = {}, a = t * TAU, b = Math.sin(a);
-  legsIn(P, 8);
-  armChain(P, 'L', m.rig, new THREE.Vector3(0.15, -1, 0.05), new THREE.Vector3(0.1, -1, 0.1), IDQ);
-  const sx = S.R, rig = m.rig;
-  const Hd = rig.head, u = Hd['head'].distanceTo(Hd['eye_R']) / 1.16;   // baş ölçüsü (yetişkin = 1)
-  // orta parmak ucu sağ kaşın dış ucuna değer; el kafanın DIŞINDA kalır
-  const tip = Hd['eye_R'].clone().add(new THREE.Vector3(sx * 0.5 * u, 0.4 * u, 0.1 * u));
-  const hl = Hd['wrist_R'].distanceTo(Hd['finger3-3_R']) + 0.2 * Hd['finger3-2_R'].distanceTo(Hd['finger3-3_R']);
-  const dirH = new THREE.Vector3(-sx * 0.8, 0.6, 0.1).normalize();   // parmaklar içe-yukarı, ön koldan devam eder
-  const { dirU, dirF } = reachDirs(rig, 'R', tip.clone().sub(dirH.clone().multiplyScalar(hl)), new THREE.Vector3(sx, -0.2, 0.3));  // dirsek omuz hizasında yana
-  armHand(P, 'R', rig, dirU, dirF, dirH, new THREE.Vector3(0, -1, 0.3), IDQ, 'finger3-3');  // avuç aşağı-öne
-  // parmaklar birbirine yakın: işaret ve serçe ters yönde kapanır (yelpaze açısı azalır)
-  const FC = [1, 0.33, -0.33, -1];
-  ['finger2-1_R', 'finger3-1_R', 'finger4-1_R', 'finger5-1_R'].forEach((f, j) => { P[f] = [12 * FC[j], 0, 0]; });
-  add(P, 'spine03', 0.8 * b);
-  return { P, y: -0.002 * m.legLen * b };
+  const P = {}, u = t % 1, rig = m.rig, sx = S.R;
+  const e = ease01(u / 0.22) - ease01((u - 0.80) / 0.20);                // el göğse çıkar / iner
+  const bow = ease01((u - 0.30) / 0.14) - ease01((u - 0.58) / 0.16);     // eğilme: 0.30-0.72 arası
+  standLegs(P, m);
+  torso(P, 2 + 12 * bow, 0, 0);
+  bend(P, 'neck01', 6 * bow); bend(P, 'head', 8 * bow);
+  face(P, rig, { smile: 0.7 * e, lid: blink(u, 2) });
+  const qR = spineQ(P);
+  armChain(P, 'L', rig, V3(0.15, -1, 0.05), V3(0.1, -1, 0.1), qR);
+  const S0 = fk(rig, P, ['upperarm01_R'])[0];
+  const rest = V3(sx * 0.10, -0.98, 0.10), chest = V3(-sx * 0.22, -0.20, 0.42), o = rest.clone().lerp(chest, e);
+  reachTo(P, rig, 'R', qR, S0, [o.x, o.y, o.z], V3(sx * 0.5, -1, -0.2),
+    V3(-sx * 0.2, -0.98, 0.1).lerp(V3(-sx * 0.9, 0.3, 0.2), e),
+    handN('R', V3(-sx * 0.2, 0, 1).lerp(V3(-sx * 0.3, -0.2, -0.9), e)), 'finger3-3');   // avuç göğse bakar
+  for (const f of [2, 3, 4, 5]) curl(P, 'R', rig, f, [6 * e, 8 * e, 6 * e]);
+  return { P, y: groundY(P, 0, rig) };
 }
 
 // ---- Kategori 4: gövde ve nesne ----
@@ -509,7 +509,7 @@ function laugh(t, m) {
   const P = {}, u = t % 1, rig = m.rig, a = TAU * u, sh = Math.sin(a * 5);
   legsIn(P, 8);
   for (const k of ['L', 'R']) legPose(P, k, 8, -6);
-  face(P, rig, { jaw: 12 + 8 * (0.5 + 0.5 * sh), smile: 1, brow: 0.1, lid: 0.45 });
+  face(P, rig, { jaw: 5 + 5 * (0.5 + 0.5 * sh), smile: 1, brow: 0.1, lid: 0.45 });   // çene en çok 10°: dil ağızdan taşmasın
   const qR = lean(P, -10);
   bend(P, 'neck01', -14); bend(P, 'head', -6);
   add(P, 'spine03', 2.5 * sh); add(P, 'spine02', 1.5 * sh);
