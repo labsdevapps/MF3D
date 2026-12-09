@@ -6,8 +6,8 @@ android {
         applicationId 'com.labsdevapps.human3d'
         minSdk 26
         targetSdk 37
-        versionCode 21
-        versionName '0.3.7'
+        versionCode 22
+        versionName '0.3.8'
     }
     signingConfigs {
         release {
@@ -21,6 +21,9 @@ android {
     }
     buildTypes {
         release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (System.getenv('KEYSTORE_FILE')) signingConfig signingConfigs.release
         }
     }

@@ -142,7 +142,7 @@
     if (lang === 'en') {
       for (const [a,b] of phraseList) out = out.split(a).join(b);
       for (const [a,b] of wordList) {
-        const re = new RegExp('(^|[^\\\\p{L}\\\\p{N}])'+escapeRx(a)+'(?=$|[^\\\\p{L}\\\\p{N}])','giu');
+        const re = new RegExp('(^|[^\\p{L}\\p{N}])'+escapeRx(a)+'(?=$|[^\\p{L}\\p{N}])','giu');
         out = out.replace(re, (_,p) => p+b);
       }
       return out;
